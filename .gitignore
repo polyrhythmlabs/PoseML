@@ -222,7 +222,7 @@ __marimo__/
 models/tflite/*.tflite
 models/pytorch/*.pt
 models/pytorch/*.pth
-models/coreml/*.mlpackage/
+models/coreml/*.mlpackage
 models/coreml/*.mlmodel
 # Keep directory structure
 !**/.gitkeep

@@ -29,18 +29,58 @@ make lint      # ruff
   weighted NMS, ROI affine, landmark un-projection, GPU letterbox/crop) and `PosePipeline`,
   the two-stage `MLModel` driver with detector-skip tracking.
 - **`ios/PoseMLApp`** — minimal SwiftUI camera app with a live skeleton overlay + latency HUD.
+- **`ios/PoseLabApp`** — the record/review harness. See [PoseLab](#poselab-recordreview-app).
 
 ```bash
 make fixtures  # regenerate numpy-reference JSON fixtures for the Swift parity tests
 make ios-test  # swift test — Swift port vs numpy fixtures (+ real-model smoke test on macOS)
 make ios-gen   # regenerate ios/PoseML.xcodeproj from ios/project.yml (brew install xcodegen)
-make ios-build # compile-check the app for the iOS simulator (run `make coreml` first)
+make ios-build # compile-check PoseMLApp for the iOS simulator (run `make coreml` first)
+make lab-build # compile-check PoseLabApp
 ```
 
 To run on a device: `make coreml && make ios-gen`, open `ios/PoseML.xcodeproj`, set your
-signing team on the PoseMLApp target, build & run. The Swift pipeline is fixture-tested
-against the numpy reference stage-by-stage — if you change `poseml.pipeline`, rerun
-`make fixtures && make ios-test`.
+signing team on the app target you want, pick its scheme, build & run. The Swift pipeline is
+fixture-tested against the numpy reference stage-by-stage — if you change `poseml.pipeline`,
+rerun `make fixtures && make ios-test`.
+
+## PoseLab (record/review app)
+
+`PoseMLApp` answers "is the pipeline running?". **PoseLab** answers "is it *right*?" — record
+a dancer, keep every pose the pipeline produced, then step through the take frame by frame
+and judge each one.
+
+**Record.** Inference runs live on the capture stream while the video is written in parallel.
+The two run at different rates on purpose: every camera frame is encoded into the video, and
+a frame goes to the model only if the previous one has finished, so the recording stays a
+smooth 30 fps and the pose track is as dense as the model can manage. Each sample stores the
+presentation time of the frame it came from, which is what lets review line the two rates
+back up. Landmarks are in video pixels — the recorded frames and the frames the pipeline saw
+are the same pixels — so the review overlay is a real check on accuracy rather than a
+re-projection that could hide its own bug.
+
+**Review.** The scrubber indexes *pose samples*, not video frames: every position on it is a
+frame the model actually saw, so a gap in the skeleton is a genuine miss. Step frame by
+frame, jump straight to the next miss, toggle the ROI the landmark model was given, and read
+per-frame confidence / detector-vs-track / inference time. "Export this frame" renders the
+still plus its skeleton to a full-resolution PNG.
+
+**Getting takes off the phone.** Each take is a directory under `Documents/Takes/<uuid>/`:
+
+```
+video.mov     H.264 (chosen so OpenCV/ffmpeg on the Python side read it without argument)
+take.json     schema v1: summary, video info, pipeline config, one sample per inferred frame
+summary.json  the light index the take list reads
+thumbnail.jpg
+```
+
+The app sets `UIFileSharingEnabled`, so the takes are browsable in Files.app and in Finder
+when the phone is plugged in — drag a take onto a Mac, no code involved. The share sheet
+(video + JSON, or a single rendered frame) is the other path.
+
+Landmark coordinates in `take.json` are video pixels; `worldLandmarks` are metric and
+camera-centered. `pipeline` records the model names, ROI scale and tracking threshold the
+take was captured with, so a result can be tied back to the build that produced it.
 
 The tflite→PyTorch port lives in `poseml.tflite_port` — `build("models/tflite/pose_landmark_full.tflite")`
 returns a traceable `nn.Module` numerically equivalent to the .tflite (no separate checkpoint).
@@ -56,7 +96,9 @@ Dependency groups (in `pyproject.toml`):
 ```
 models/{tflite,pytorch,coreml}/   model binaries (not committed; reproduced via make)
 python/poseml/{convert,verify,pipeline}/  conversion toolchain (importable as `poseml`)
-ios/                              Swift app + on-device pipeline
+ios/PoseMLKit/                    the on-device pipeline (Swift package, shared)
+ios/PoseMLApp/                    minimal live-demo app
+ios/PoseLabApp/                   record/review harness
 PLAN.md                           full implementation plan
 ```
 
@@ -76,4 +118,8 @@ PLAN.md                           full implementation plan
   overlay). Simulator build green with both models bundled as `.mlmodelc`; the Swift port
   reproduces the numpy reference end-to-end on a real photo to ~5 px on a 1327 px image
   (fp16 + resampling budget). Awaiting an on-device visual check.
+- **PoseLab (record/review harness): code-complete.** `ios/PoseLabApp` — live capture with
+  parallel recording, per-frame pose persistence, frame-accurate review scrubber, Files.app
+  + share-sheet export. Simulator build green and the review overlay's coordinate mapping is
+  verified against a synthetic take; recording itself needs a device (no simulator camera).
 - Next: Phase 5 — on-device benchmarking & optimization (ANE placement, quantization, variants).

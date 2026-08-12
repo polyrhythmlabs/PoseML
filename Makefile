@@ -5,7 +5,7 @@ UV := uv
 RUN := $(UV) run
 
 .PHONY: help setup models inspect lint test clean coreml coreml-verify pose \
-	fixtures ios-test ios-gen ios-build
+	fixtures ios-test ios-gen ios-build lab-build
 
 # The two models we ship first: full-frame detector + balanced landmark variant.
 COREML_MODELS := pose_detection pose_landmark_full
@@ -23,7 +23,8 @@ help:
 	@echo "  fixtures      - regenerate the JSON fixtures the Swift parity tests replay"
 	@echo "  ios-test      - Swift package tests: Swift port vs numpy fixtures (+ model smoke)"
 	@echo "  ios-gen       - regenerate ios/PoseML.xcodeproj from ios/project.yml (xcodegen)"
-	@echo "  ios-build     - compile-check the iOS app for the simulator"
+	@echo "  ios-build     - compile-check the live-demo app (PoseMLApp) for the simulator"
+	@echo "  lab-build     - compile-check the record/review app (PoseLabApp)"
 	@echo "  lint          - ruff check"
 	@echo "  test          - pytest"
 	@echo "  clean         - remove downloaded model binaries"
@@ -91,6 +92,12 @@ ios-gen:
 # Compile-check the app for the iOS simulator (models must exist: `make coreml` first).
 ios-build: ios-gen
 	cd ios && xcodebuild -project PoseML.xcodeproj -scheme PoseMLApp \
+		-destination 'generic/platform=iOS Simulator' -quiet build
+
+# Same for PoseLabApp, the record/review harness. Note the simulator has no camera —
+# this is a compile check; recording and review need a real device.
+lab-build: ios-gen
+	cd ios && xcodebuild -project PoseML.xcodeproj -scheme PoseLabApp \
 		-destination 'generic/platform=iOS Simulator' -quiet build
 
 lint:

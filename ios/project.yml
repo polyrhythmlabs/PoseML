@@ -1,6 +1,10 @@
-# xcodegen spec for the PoseML iOS app. Regenerate with `make ios-gen` (xcodegen must be
+# xcodegen spec for the PoseML iOS apps. Regenerate with `make ios-gen` (xcodegen must be
 # installed: `brew install xcodegen`). The generated PoseML.xcodeproj is disposable — this
 # file is the source of truth.
+#
+# Two apps share PoseMLKit:
+#   PoseMLApp  — minimal live demo (the "is the pipeline running" app)
+#   PoseLabApp — record/review harness (the "is the pipeline right" app)
 name: PoseML
 options:
   bundleIdPrefix: dev.poseml
@@ -43,10 +47,48 @@ targets:
         COREML_CODEGEN_LANGUAGE: None
         GENERATE_INFOPLIST_FILE: NO
 
+  PoseLabApp:
+    type: application
+    platform: iOS
+    sources:
+      - path: PoseLabApp/Sources
+      - path: ../models/coreml/pose_detection.mlpackage
+        buildPhase: sources
+      - path: ../models/coreml/pose_landmark_full.mlpackage
+        buildPhase: sources
+    dependencies:
+      - package: PoseMLKit
+    info:
+      path: PoseLabApp/Info.plist
+      properties:
+        NSCameraUsageDescription:
+          PoseLab records reference video of a dancer and runs on-device pose estimation on it.
+        UILaunchScreen: {}
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
+        UIRequiredDeviceCapabilities: [arm64]
+        # Takes land in Documents/Takes/. These two keys are the whole export story on the
+        # desktop side: the phone shows up in Finder/Files with the takes browsable.
+        UIFileSharingEnabled: true
+        LSSupportsOpeningDocumentsInPlace: true
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: dev.poseml.lab
+        SWIFT_VERSION: "5.0"
+        TARGETED_DEVICE_FAMILY: "1"
+        CODE_SIGN_STYLE: Automatic
+        COREML_CODEGEN_LANGUAGE: None
+        GENERATE_INFOPLIST_FILE: NO
+
 schemes:
   PoseMLApp:
     build:
       targets:
         PoseMLApp: all
+    run:
+      config: Debug
+  PoseLabApp:
+    build:
+      targets:
+        PoseLabApp: all
     run:
       config: Debug
