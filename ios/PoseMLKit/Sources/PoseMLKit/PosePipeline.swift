@@ -14,11 +14,16 @@ import CoreML
 import CoreVideo
 import Foundation
 
-public enum PoseMLError: Error, CustomStringConvertible {
+/// LocalizedError as well as CustomStringConvertible: callers that surface
+/// `error.localizedDescription` (the SwiftUI-shaped path) get the diagnostic text rather
+/// than Foundation's "operation couldn't be completed" placeholder.
+public enum PoseMLError: Error, LocalizedError, CustomStringConvertible {
     /// The loaded model doesn't expose a required input/output feature — wrong build?
     case missingModelFeature(model: String, feature: String, available: [String])
     /// The model's image input isn't the square constraint the pipeline assumes.
     case unsupportedImageInput(model: String, detail: String)
+
+    public var errorDescription: String? { description }
 
     public var description: String {
         switch self {
@@ -162,7 +167,8 @@ public final class PosePipeline {
         }
         let landmarks = LandmarkDecode.decode(
             raw: floats(out, "landmarks"), affine: affine, imageW: width)
-        let world = LandmarkDecode.worldLandmarks(raw: floats(out, "world_landmarks"))
+        let world = LandmarkDecode.worldLandmarks(
+            raw: floats(out, "world_landmarks"), rotation: roi.rotation)
 
         // Detector-skip tracking: the aux alignment points play the detector keypoints'
         // role (MediaPipe pose_landmarks_to_roi) and seed the next frame's ROI.

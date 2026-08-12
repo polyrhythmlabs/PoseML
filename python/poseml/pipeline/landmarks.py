@@ -1,7 +1,8 @@
 """Decode the landmark model's raw output into an image-space pose.
 
 Port of MediaPipe's ``RefineLandmarksFromHeatmapCalculator`` + ``TensorsToLandmarksCalculator``
-+ ``LandmarkProjectionCalculator`` for pose_landmark. The Core ML model emits (see
++ ``LandmarkProjectionCalculator`` + ``WorldLandmarkProjectionCalculator`` for pose_landmark.
+The Core ML model emits (see
 io_contract / to_coreml naming):
   * ``landmarks``       ``[1, 195]`` -> 39 x (x, y, z, visibility, presence)
   * ``pose_flag``       ``[1, 1]``   -> overall pose-presence logit
@@ -22,6 +23,7 @@ so tracking can skip the detector.
 
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass
 
 import numpy as np
@@ -111,6 +113,22 @@ def pose_presence(raw_flag: np.ndarray) -> float:
     return float(sigmoid(np.asarray(raw_flag, dtype=np.float32).reshape(-1))[0])
 
 
-def world_landmarks(raw: np.ndarray) -> np.ndarray:
-    """raw ``world_landmarks`` tensor -> (33, 3) metric coordinates (camera-centered)."""
-    return np.asarray(raw, dtype=np.float32).reshape(NUM_LANDMARKS, 3)[:NUM_BODY]
+def world_landmarks(raw: np.ndarray, rotation: float = 0.0) -> np.ndarray:
+    """raw ``world_landmarks`` tensor -> (33, 3) metric coordinates (camera-centered).
+
+    Port of MediaPipe's ``WorldLandmarkProjectionCalculator``. The model predicts world
+    landmarks in the **rotated crop's** frame, so x/y must be rotated back by the ROI angle
+    to land in the camera's upright frame (z is depth and is unaffected)::
+
+        x' = cos(rot) * x - sin(rot) * y
+        y' = sin(rot) * x + cos(rot) * y
+
+    Pass ``rotation=rect.rotation`` for the ROI the landmarks came from. The default of 0
+    returns the raw crop-frame values (only correct for an upright, unrotated ROI).
+    """
+    lm = np.asarray(raw, dtype=np.float32).reshape(NUM_LANDMARKS, 3)[:NUM_BODY]
+    if rotation == 0.0:
+        return lm
+    cos, sin = math.cos(rotation), math.sin(rotation)
+    x, y = lm[:, 0], lm[:, 1]
+    return np.stack([cos * x - sin * y, sin * x + cos * y, lm[:, 2]], axis=-1)

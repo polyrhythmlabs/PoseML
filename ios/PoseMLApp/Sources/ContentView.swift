@@ -62,6 +62,15 @@ struct CameraPreview: UIViewRepresentable {
         let view = PreviewView()
         view.previewLayer.session = session
         view.previewLayer.videoGravity = .resizeAspectFill
+        // Pin the preview to the same rotation as the buffers the pipeline sees, rather
+        // than relying on the connection's default — if the two ever disagreed, the
+        // skeleton would sit at right angles to the person.
+        let angle = CameraManager.portraitRotationAngle
+        if let connection = view.previewLayer.connection,
+            connection.isVideoRotationAngleSupported(angle)
+        {
+            connection.videoRotationAngle = angle
+        }
         return view
     }
 

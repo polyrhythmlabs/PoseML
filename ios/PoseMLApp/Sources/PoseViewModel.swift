@@ -26,8 +26,9 @@ struct FrameOutcome {
     var errorMessage: String?
 }
 
-/// Owns the pipeline and per-frame stats; lives entirely on the camera queue.
-private final class FrameProcessor {
+/// Owns the pipeline and per-frame stats. Created off the main actor and then confined to
+/// the camera queue — that hand-off is the whole of its thread safety, hence @unchecked.
+private final class FrameProcessor: @unchecked Sendable {
     private let pipeline: PosePipeline
     private var smoothedFPS: Double = 0
     private var lastFrameTime: CFAbsoluteTime = 0
@@ -94,7 +95,11 @@ final class PoseViewModel: ObservableObject {
         }
         let processor: FrameProcessor
         do {
-            processor = FrameProcessor(pipeline: try Self.loadPipeline())
+            // Loading + compiling the two Core ML models takes a beat; keep it off the
+            // main actor so the first frames aren't stuck behind a blocked UI thread.
+            processor = try await Task.detached(priority: .userInitiated) {
+                FrameProcessor(pipeline: try Self.loadPipeline())
+            }.value
         } catch {
             statusMessage = "Failed to load models: \(error.localizedDescription)"
             return
@@ -106,9 +111,13 @@ final class PoseViewModel: ObservableObject {
                 self?.statusMessage = outcome.errorMessage
             }
         }
-        camera.configure()
-        camera.start()
         statusMessage = nil
+        camera.start { [weak self] error in
+            guard let error else { return }
+            Task { @MainActor [weak self] in
+                self?.statusMessage = "Camera unavailable: \(error.localizedDescription)"
+            }
+        }
     }
 
     func stop() {
@@ -123,7 +132,8 @@ final class PoseViewModel: ObservableObject {
         }
     }
 
-    private static func loadPipeline() throws -> PosePipeline {
+    // nonisolated: called from a detached task, must not hop back to the main actor.
+    private nonisolated static func loadPipeline() throws -> PosePipeline {
         // Xcode compiles the bundled .mlpackage sources to .mlmodelc resources.
         guard
             let detector = Bundle.main.url(

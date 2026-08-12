@@ -127,7 +127,11 @@ def landmarks_fixture(rng: np.random.Generator) -> dict:
             "aux_xy": _tolist(lm.aux_xy),
         },
         "raw_world": _tolist(raw_world),
-        "expected_world": _tolist(world_landmarks(raw_world)),
+        # World landmarks are de-rotated by the ROI angle (WorldLandmarkProjectionCalculator),
+        # so the expectation is tied to this fixture's rotated rect — a Swift port that
+        # forgot the rotation would fail here.
+        "world_rotation": rect.rotation,
+        "expected_world": _tolist(world_landmarks(raw_world, rect.rotation)),
         "raw_pose_flag": 1.7,
         "expected_pose_flag": pose_presence(raw_flag),
     }

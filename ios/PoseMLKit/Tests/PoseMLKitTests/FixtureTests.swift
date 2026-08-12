@@ -167,6 +167,7 @@ final class LandmarkDecodeTests: XCTestCase {
         let image_w: Int
         let expected: Expected
         let raw_world: [[Double]]
+        let world_rotation: Double
         let expected_world: [[Double]]
         let raw_pose_flag: Double
         let expected_pose_flag: Double
@@ -193,7 +194,10 @@ final class LandmarkDecodeTests: XCTestCase {
             XCTAssertEqual(lm.auxXY[i].y, fx.expected.aux_xy[i][1], accuracy: 1e-2, "aux \(i)")
         }
 
-        let world = LandmarkDecode.worldLandmarks(raw: fx.raw_world.flatMap { $0.map(Float.init) })
+        // World landmarks come out of the model in the rotated crop's frame; the decode
+        // de-rotates them by the ROI angle (MediaPipe WorldLandmarkProjectionCalculator).
+        let world = LandmarkDecode.worldLandmarks(
+            raw: fx.raw_world.flatMap { $0.map(Float.init) }, rotation: fx.world_rotation)
         XCTAssertEqual(world.count, 33)
         for i in 0..<33 {
             XCTAssertEqual(world[i].x, fx.expected_world[i][0], accuracy: 1e-6)

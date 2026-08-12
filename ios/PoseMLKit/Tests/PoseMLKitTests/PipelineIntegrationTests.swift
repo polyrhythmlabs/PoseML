@@ -5,6 +5,7 @@
 // analogue of `make pose`).
 
 import CoreImage
+import CoreML
 import XCTest
 
 @testable import PoseMLKit
@@ -65,13 +66,64 @@ final class PipelineIntegrationTests: XCTestCase {
 
         let second = try XCTUnwrap(try pipeline.process(frame))
         XCTAssertFalse(second.ranDetector, "tracking should skip the detector")
-        // Same still frame -> the tracked-ROI result should agree with the detector-seeded
-        // one to within a few pixels.
+        // Same still frame, but the two ROIs are seeded differently — frame 1 from the
+        // detector's keypoints, frame 2 from the landmark model's aux points — so the crops
+        // genuinely differ and the landmarks drift a little. The numpy reference drifts by
+        // the same ~1% of the ROI side on the same input, so this is model behaviour, not a
+        // port bug; the bound is relative to the ROI (an absolute pixel bound would be
+        // meaningless across image sizes) and is here to catch a *broken* tracking ROI,
+        // which lands landmarks tens of percent away.
+        let tolerance = 0.03 * first.roi.size
         for i in 0..<33 {
             XCTAssertEqual(
-                second.landmarks.imageXY[i].x, first.landmarks.imageXY[i].x, accuracy: 10.0)
+                second.landmarks.imageXY[i].x, first.landmarks.imageXY[i].x,
+                accuracy: tolerance, "landmark \(i) x")
             XCTAssertEqual(
-                second.landmarks.imageXY[i].y, first.landmarks.imageXY[i].y, accuracy: 10.0)
+                second.landmarks.imageXY[i].y, first.landmarks.imageXY[i].y,
+                accuracy: tolerance, "landmark \(i) y")
         }
+    }
+
+    /// The landmark model only runs when a person is found, so the detector-only tests
+    /// above never exercise it. Drive it directly to cover its real I/O contract: output
+    /// element counts, the fp16 -> Float normalization, and a decode that yields finite
+    /// numbers. Catches a mis-exported or mismatched landmark model without needing a
+    /// photo of a person.
+    func testLandmarkModelOutputContract() throws {
+        guard FileManager.default.fileExists(atPath: Self.landmarkURL.path) else {
+            throw XCTSkip("models/coreml not built — run `make coreml`")
+        }
+        let model = try MLModel(contentsOf: try MLModel.compileModel(at: Self.landmarkURL))
+        let size = try XCTUnwrap(
+            model.modelDescription.inputDescriptionsByName["image"]?.imageConstraint)
+        XCTAssertEqual(size.pixelsWide, 256)
+
+        // A synthetic gradient crop — the pose is meaningless, the tensor shapes are not.
+        let crop = makeBGRABuffer(width: size.pixelsWide, height: size.pixelsHigh) { x, y in
+            (UInt8(x % 256), UInt8(y % 256), 128)
+        }
+        let out = try model.prediction(
+            from: MLDictionaryFeatureProvider(dictionary: [
+                "image": MLFeatureValue(pixelBuffer: crop)
+            ]))
+        func scalars(_ name: String) throws -> [Float] {
+            let array = try XCTUnwrap(out.featureValue(for: name)?.multiArrayValue, name)
+            return MLShapedArray<Float>(converting: array).scalars
+        }
+        let raw = try scalars("landmarks")
+        let world = try scalars("world_landmarks")
+        XCTAssertEqual(raw.count, 39 * 5, "landmarks tensor")
+        XCTAssertEqual(world.count, 39 * 3, "world_landmarks tensor")
+        XCTAssertEqual(try scalars("pose_flag").count, 1)
+        XCTAssertTrue(raw.allSatisfy { $0.isFinite }, "non-finite landmark output")
+
+        let affine = ROI.cropAffine(
+            ROIRect(cx: 320, cy: 240, size: 400, rotation: 0.4), outSize: 256)
+        let decoded = LandmarkDecode.decode(raw: raw, affine: affine, imageW: 640)
+        XCTAssertEqual(decoded.imageXY.count, 33)
+        XCTAssertTrue(decoded.imageXY.allSatisfy { $0.x.isFinite && $0.y.isFinite })
+        XCTAssertTrue(decoded.visibility.allSatisfy { $0 >= 0 && $0 <= 1 })
+        XCTAssertEqual(
+            LandmarkDecode.worldLandmarks(raw: world, rotation: 0.4).count, 33)
     }
 }

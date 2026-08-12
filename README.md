@@ -4,6 +4,9 @@ An extremely optimized on-device pose detector for iOS. First milestone: port Me
 **BlazePose** to **CoreML** and run it on the Apple Neural Engine. **Performance/latency is the
 overriding priority** — see [`PLAN.md`](./PLAN.md).
 
+📖 **[`PIPELINE.md`](./PIPELINE.md) — how the whole thing works** (offline conversion, the
+per-frame runtime path, coordinate spaces, the parity harness). Start there.
+
 ## Toolchain (Python, conversion side)
 
 Fully self-contained via [`uv`](https://docs.astral.sh/uv/) — pinned to Python 3.11, project-local
@@ -67,8 +70,10 @@ PLAN.md                           full implementation plan
 - **Phase 3 (pre/post-processing): done (numpy reference).** `poseml.pipeline` — SSD anchors,
   detector decode + weighted NMS, ROI affine crop, landmark un-projection. Unit-tested + validated
   end-to-end (`make pose IMG=...` draws a correct 33-landmark overlay). The spec for the Swift port.
-- **Phase 4 (iOS integration): code-complete.** `ios/PoseMLKit` (Swift pipeline port,
-  fixture-tested against the numpy reference; two-stage `MLModel` driver with detector-skip
-  tracking) + `ios/PoseMLApp` (SwiftUI camera app, live skeleton overlay). Simulator/device
-  builds green; awaiting an on-device visual check.
+- **Phase 4 (iOS integration): code-complete, validated on a real image.** `ios/PoseMLKit`
+  (Swift pipeline port, fixture-tested against the numpy reference; two-stage `MLModel`
+  driver with detector-skip tracking) + `ios/PoseMLApp` (SwiftUI camera app, live skeleton
+  overlay). Simulator build green with both models bundled as `.mlmodelc`; the Swift port
+  reproduces the numpy reference end-to-end on a real photo to ~5 px on a 1327 px image
+  (fp16 + resampling budget). Awaiting an on-device visual check.
 - Next: Phase 5 — on-device benchmarking & optimization (ANE placement, quantization, variants).

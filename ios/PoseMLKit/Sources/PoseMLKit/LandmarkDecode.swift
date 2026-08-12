@@ -61,10 +61,17 @@ public enum LandmarkDecode {
     }
 
     /// Raw `world_landmarks` tensor (117 floats) -> 33 metric (x, y, z), camera-centered.
-    public static func worldLandmarks(raw: [Float]) -> [SIMD3<Double>] {
+    ///
+    /// Port of MediaPipe's `WorldLandmarkProjectionCalculator`: the model predicts world
+    /// landmarks in the **rotated crop's** frame, so x/y are rotated back by the ROI angle
+    /// to land in the camera's upright frame (z is depth and is unaffected). Pass the
+    /// rotation of the ROI these landmarks came from; 0 leaves them in crop frame.
+    public static func worldLandmarks(raw: [Float], rotation: Double = 0) -> [SIMD3<Double>] {
         precondition(raw.count == numLandmarks * 3, "world tensor size mismatch")
+        let cosR = cos(rotation), sinR = sin(rotation)
         return (0..<numBody).map { i in
-            SIMD3(Double(raw[i * 3]), Double(raw[i * 3 + 1]), Double(raw[i * 3 + 2]))
+            let x = Double(raw[i * 3]), y = Double(raw[i * 3 + 1])
+            return SIMD3(cosR * x - sinR * y, sinR * x + cosR * y, Double(raw[i * 3 + 2]))
         }
     }
 }
