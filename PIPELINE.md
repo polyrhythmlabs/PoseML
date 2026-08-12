@@ -431,6 +431,11 @@ a person it should be green nearly always; constant orange means tracking is fai
 - **Letterbox downscaling is plain bilinear** over a ~6× reduction, which aliases. It
   matches MediaPipe's GPU path, but Lanczos or mipmapped sampling is worth measuring if
   detector recall on small/distant subjects disappoints.
+- **PoseLab holds the in-flight capture buffer** for the duration of the model run (§5.1).
+  One at a time is comfortably within a normal pool, so this is a mechanism rather than an
+  expected failure — but if a device run reports `captureDrops["OutOfBuffers"]`, the cheap
+  fix is copying the pixel buffer before dispatching to the inference queue, trading a
+  memcpy for returning the pool slot immediately.
 - **ANE placement is unconfirmed.** The models are fp16 ML Programs built for it, but
   nothing has been checked with Instruments yet — that's the first task of Phase 5, along
   with the latency table for lite/full/heavy.
