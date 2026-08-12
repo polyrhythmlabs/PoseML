@@ -229,6 +229,10 @@ everything on non-square inputs if you forget it.
 
 ## 5. Threading and the frame path
 
+The kit imposes no threading policy of its own; each app picks one to suit what it's for.
+What follows is **PoseMLApp's** — see [§5.1](#51-poselabs-different-bargain) for PoseLab,
+which deliberately makes the opposite trade.
+
 - `AVCaptureVideoDataOutput` delivers BGRA buffers on a serial camera queue, rotated to
   portrait (`videoRotationAngle = 90`). The preview layer is pinned to the same angle, so
   the overlay's frame-pixel coordinates always match what's on screen.
@@ -247,6 +251,26 @@ Outputs surface as **fp16** `MLMultiArray`s with Core ML's padded strides;
 `MLShapedArray<Float>(converting:)` normalizes dtype and strides in one vectorized pass.
 Never index the raw backing buffer, and never per-element `NSNumber` subscript on the
 frame path.
+
+### 5.1 PoseLab's different bargain
+
+Blocking the camera queue is fine when the only product is an overlay — a dropped frame
+costs nothing you'll ever see again. It is *not* fine when you're also writing a video:
+every frame the queue misses is a hole in the recording.
+
+So PoseLab inverts it. The camera-queue delegate stays deliberately cheap — append the
+buffer to the asset writer, then hand inference to a separate `inferenceQueue` with **one
+frame in flight at a time**. A frame arriving while the model is busy is still encoded into
+the video; it just never gets inferred. The video therefore stays a complete 30 fps while
+the pose track runs at whatever rate the model can sustain, and each sample records the
+presentation time of the frame it came from, which is what lets review line the two rates
+back up (§7).
+
+`alwaysDiscardsLateVideoFrames` is on in both apps, but it means different things. In
+PoseMLApp it's the mechanism — it's what discards N+1…M while the pipeline works. In
+PoseLab it should be nearly inert, because the delegate never blocks; a rising
+`captureDrops["FrameWasLate"]` is therefore a signal that something has started blocking
+the camera queue, which is exactly the regression this structure exists to prevent.
 
 ---
 
