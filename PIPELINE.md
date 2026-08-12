@@ -312,10 +312,14 @@ Two properties make it a real check rather than a demo:
   genuine model miss rather than a rendering artifact.
 
 Takes land in `Documents/Takes/<uuid>/` (`video.mov`, `take.json`, `summary.json`,
-`thumbnail.jpg`) and are browsable in Files.app / Finder. `take.json` records the model
-names, ROI scale and tracking threshold alongside the samples, so a result can be tied back
-to the build that produced it. Its `worldLandmarks` are metric and camera-centred — i.e.
-already de-rotated per §3.5.
+`thumbnail.jpg`) and are browsable in Files.app / Finder. Alongside the samples,
+`take.json` records the model names, ROI scale, tracking threshold, compute units and
+camera position, so a result can be tied back to the build and configuration that produced
+it. Its `worldLandmarks` are metric and camera-centred — i.e. already de-rotated per §3.5.
+
+When a take looks wrong, **check `droppedFrames` first**. It counts frames the asset writer
+refused, so a non-zero value means the *recording* stuttered — that's a capture problem, and
+it rules the model out before you start reading landmarks.
 
 ### Current verification status
 
