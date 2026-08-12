@@ -272,6 +272,12 @@ PoseLab it should be nearly inert, because the delegate never blocks; a rising
 `captureDrops["FrameWasLate"]` is therefore a signal that something has started blocking
 the camera queue, which is exactly the regression this structure exists to prevent.
 
+Not blocking isn't quite the same as being free of the capture layer, though. The in-flight
+frame is a `CVPixelBuffer` retained across the queue hop, so for as long as the model runs,
+one buffer stays checked out of the capture pool. One at a time is comfortably within a
+normal pool, but it's the reason a slow model can still cost frames — as `OutOfBuffers`
+rather than `FrameWasLate` (§7).
+
 ---
 
 ## 6. Detector-skip tracking
@@ -349,10 +355,21 @@ the other:
 - **`captureDrops`** — frames AVFoundation discarded before delivery, keyed by its reason
   string. These never reach the writer, so they're invisible to `droppedFrames`.
 
-Only both being zero means the recording is clean. The distinction earns its keep on
-`captureDrops["FrameWasLate"]`, which is the one counter that can implicate inference: the
-camera queue appends each buffer to the writer and dispatches inference away precisely so it
-never blocks, and if that ever stops holding, this is where it surfaces.
+Only both being zero means the recording is clean. Two of the reason strings can implicate
+inference, by different mechanisms, and they are worth telling apart:
+
+- **`FrameWasLate`** — something started blocking the camera queue. The delegate appends to
+  the writer and dispatches inference away precisely so it never blocks; if that stops
+  holding, this is where it surfaces.
+- **`OutOfBuffers`** — the capture pool ran dry. PoseLab holds exactly one `CVPixelBuffer`
+  checked out at a time, for the frame currently in flight, so a slow enough model keeps a
+  pool slot occupied without ever blocking anything. Nothing is late; there is simply no
+  buffer free.
+
+The distinction matters because the fixes diverge: `FrameWasLate` means work crept back onto
+the camera queue, `OutOfBuffers` means inference is holding a buffer too long relative to
+the pool depth. Reading the second as the first sends you auditing a queue that is behaving
+exactly as designed.
 
 ### Current verification status
 
