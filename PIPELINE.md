@@ -294,6 +294,28 @@ On top of that:
 **If you change `poseml.pipeline`, rerun `make fixtures && make ios-test`.** That is the
 whole discipline.
 
+### On-device verification: PoseLab
+
+The fixtures prove the Swift port reproduces the reference on *synthetic* input, and
+`POSEML_TEST_IMAGE` extends that to one still photo. Neither tells you how the pipeline
+behaves on a moving subject, which is where tracking, misses and jitter actually show up.
+That's what **`ios/PoseLabApp`** is for: it records a take while inference runs live, keeps
+every pose the pipeline produced (one sample per *inferred* frame, stamped with the source
+frame's presentation time), then lets you step through frame by frame with the skeleton and
+ROI drawn over the recorded video.
+
+Two properties make it a real check rather than a demo:
+- Landmarks are stored in **video pixels** — the recorded frames and the frames the pipeline
+  saw are the same pixels, so the review overlay can't hide a re-projection bug of its own.
+- The scrubber indexes **pose samples, not video frames**, so a gap in the skeleton is a
+  genuine model miss rather than a rendering artifact.
+
+Takes land in `Documents/Takes/<uuid>/` (`video.mov`, `take.json`, `summary.json`,
+`thumbnail.jpg`) and are browsable in Files.app / Finder. `take.json` records the model
+names, ROI scale and tracking threshold alongside the samples, so a result can be tied back
+to the build that produced it. Its `worldLandmarks` are metric and camera-centred — i.e.
+already de-rotated per §3.5.
+
 ### Current verification status
 
 | Check | Status |
@@ -302,10 +324,10 @@ whole discipline.
 | `make coreml-verify` — Core ML vs tflite, fp32 + fp16 | pass |
 | `make test` — numpy pipeline unit tests (17) | pass |
 | `make ios-test` — Swift vs numpy fixtures + model smoke (16) | pass |
-| `make ios-build` — simulator build, models bundled as `.mlmodelc` | pass |
+| `make ios-build` / `make lab-build` — simulator builds, models bundled as `.mlmodelc` | pass |
 | End-to-end on a real photo, Python (`make pose`) | correct 33-landmark overlay |
 | End-to-end on a real photo, Swift (`POSEML_TEST_IMAGE=…`) | pass; matches the numpy reference to ~5 px on a 1327 px-tall image |
-| Live on-device run | **not yet done** |
+| Live on-device run | **not yet done** — PoseLab is the harness for it |
 
 The ~5 px Swift↔numpy difference on a real photo comes from two documented sources: fp16
 activation rounding, and the fact that the GPU letterbox (CoreImage bilinear) and the
@@ -326,7 +348,8 @@ make fixtures                   # regenerate Swift parity fixtures
 make ios-test                   # swift test
 POSEML_TEST_IMAGE=/path/person.jpg make ios-test   # + real end-to-end check
 make ios-gen                    # regenerate ios/PoseML.xcodeproj (brew install xcodegen)
-make ios-build                  # compile-check for the simulator
+make ios-build                  # compile-check PoseMLApp for the simulator
+make lab-build                  # compile-check PoseLabApp
 ```
 
 To run on a device: `make coreml && make ios-gen`, open `ios/PoseML.xcodeproj`, set a
@@ -368,4 +391,7 @@ a person it should be green nearly always; constant orange means tracking is fai
 | `ios/PoseMLKit/Sources/` | the Swift port: anchors, decode, ROI, warp, `PosePipeline` |
 | `ios/PoseMLKit/Tests/` | fixture parity, warp pixel tests, model integration |
 | `ios/PoseMLApp/Sources/` | SwiftUI camera app: capture, overlay, HUD |
+| `ios/PoseLabApp/Sources/` | record/review harness — see §7 |
 | `ios/project.yml` | xcodegen spec — the `.xcodeproj` is generated and disposable |
+
+Both apps link the same `PoseMLKit`; neither owns any pipeline math.
