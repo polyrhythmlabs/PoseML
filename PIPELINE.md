@@ -301,8 +301,9 @@ The fixtures prove the Swift port reproduces the reference on *synthetic* input,
 behaves on a moving subject, which is where tracking, misses and jitter actually show up.
 That's what **`ios/PoseLabApp`** is for: it records a take while inference runs live, keeps
 every pose the pipeline produced (one sample per *inferred* frame, stamped with the source
-frame's presentation time), then lets you step through frame by frame with the skeleton and
-ROI drawn over the recorded video.
+frame's presentation time), then lets you step through frame by frame with the skeleton drawn
+over the recorded video — plus the ROI the landmark model was given, behind a toggle, and a
+jump straight to the next frame the pipeline missed.
 
 Two properties make it a real check rather than a demo:
 - Landmarks are stored in **video pixels** — the recorded frames and the frames the pipeline
