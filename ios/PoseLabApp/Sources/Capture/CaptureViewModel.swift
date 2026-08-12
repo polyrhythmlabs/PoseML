@@ -112,7 +112,7 @@ final class CaptureViewModel: ObservableObject {
             video: VideoInfo(
                 fileName: TakeStorage.videoFileName, width: summary.width,
                 height: summary.height, durationSeconds: finished.durationSeconds,
-                droppedFrames: finished.droppedFrames),
+                droppedFrames: finished.droppedFrames, captureDrops: finished.captureDrops),
             pipeline: engine.pipelineInfo,
             samples: finished.samples)
 

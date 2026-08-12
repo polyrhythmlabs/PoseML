@@ -70,6 +70,7 @@ still plus its skeleton to a full-resolution PNG.
 ```
 video.mov     H.264 (chosen so OpenCV/ffmpeg on the Python side read it without argument)
 take.json     schema v1: summary, video info, pipeline config, one sample per inferred frame
+              (video info carries two drop counters — see PIPELINE.md §7 before trusting a take)
 summary.json  the light index the take list reads
 thumbnail.jpg
 ```

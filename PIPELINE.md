@@ -317,9 +317,18 @@ Takes land in `Documents/Takes/<uuid>/` (`video.mov`, `take.json`, `summary.json
 camera position, so a result can be tied back to the build and configuration that produced
 it. Its `worldLandmarks` are metric and camera-centred — i.e. already de-rotated per §3.5.
 
-When a take looks wrong, **check `droppedFrames` first**. It counts frames the asset writer
-refused, so a non-zero value means the *recording* stuttered — that's a capture problem, and
-it rules the model out before you start reading landmarks.
+When a take looks wrong, **check the two drop counters first** — they rule the recording in
+or out before you start reading landmarks. They count different stages and neither implies
+the other:
+
+- **`droppedFrames`** — frames the asset writer refused. The encoder fell behind.
+- **`captureDrops`** — frames AVFoundation discarded before delivery, keyed by its reason
+  string. These never reach the writer, so they're invisible to `droppedFrames`.
+
+Only both being zero means the recording is clean. The distinction earns its keep on
+`captureDrops["FrameWasLate"]`, which is the one counter that can implicate inference: the
+camera queue appends each buffer to the writer and dispatches inference away precisely so it
+never blocks, and if that ever stops holding, this is where it surfaces.
 
 ### Current verification status
 

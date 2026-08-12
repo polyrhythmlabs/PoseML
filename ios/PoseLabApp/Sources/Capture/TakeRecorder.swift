@@ -22,7 +22,11 @@ final class TakeRecorder: @unchecked Sendable {
     struct Finished {
         var samples: [PoseSample]
         var frameCount: Int
+        /// Frames the writer refused (encoder backpressure or a failed writer).
         var droppedFrames: Int
+        /// Frames AVFoundation discarded before delivery, keyed by its reason string.
+        /// Disjoint from `droppedFrames`: these never reached the writer at all.
+        var captureDrops: [String: Int]
         var durationSeconds: Double
         /// The written video's pixel dimensions — also the coordinate space every
         /// landmark in `samples` is expressed in.
@@ -40,6 +44,7 @@ final class TakeRecorder: @unchecked Sendable {
     private var lastPTS: CMTime
     private var frameCount = 0
     private var droppedFrames = 0
+    private var captureDrops: [String: Int] = [:]
 
     private let samplesLock = NSLock()
     private var samples: [PoseSample] = []
@@ -96,6 +101,13 @@ final class TakeRecorder: @unchecked Sendable {
         return slot
     }
 
+    /// Camera queue. A frame the capture layer threw away before we saw it — invisible to
+    /// `append`, and the drop the pipeline is most likely to have caused by holding the
+    /// camera queue too long.
+    func noteCaptureDrop(reason: String) {
+        captureDrops[reason, default: 0] += 1
+    }
+
     /// Inference queue. Samples arrive in frame order because the inference queue is
     /// serial and only one frame is ever in flight.
     func record(_ sample: PoseSample) {
@@ -126,7 +138,8 @@ final class TakeRecorder: @unchecked Sendable {
         await writer.finishWriting()
         return Finished(
             samples: collectSamples(), frameCount: frameCount, droppedFrames: droppedFrames,
-            durationSeconds: max(elapsed, 0), width: width, height: height)
+            captureDrops: captureDrops, durationSeconds: max(elapsed, 0),
+            width: width, height: height)
     }
 
     /// Abandon the take (e.g. it captured nothing) and delete the partial file.

@@ -27,6 +27,9 @@ final class LabCamera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
     /// device the OS won't hand over, or an output it refuses. Silence here would look
     /// exactly like "the model found no pose", which is the wrong thing to debug.
     var configurationFailed: ((String) -> Void)?
+    /// Called on `queue` with AVFoundation's reason string when a frame is discarded
+    /// before delivery.
+    var frameDropped: ((String) -> Void)?
 
     /// Configure and start, both on the camera queue — `beginConfiguration` and
     /// `startRunning` are slow enough to visibly hang the UI if run on the main thread.
@@ -138,5 +141,21 @@ final class LabCamera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
         from connection: AVCaptureConnection
     ) {
         frameHandler?(sampleBuffer)
+    }
+
+    /// Frames AVFoundation discarded before they ever reached us. These never touch the
+    /// writer, so without this callback a take that visibly stuttered could still report
+    /// zero drops — the encoder was never the one that fell behind. The reason string
+    /// distinguishes the cases that matter: `FrameWasLate` implicates whatever is
+    /// competing for time on the camera queue, `OutOfBuffers` a pool we're holding too
+    /// long, `Discontinuity` the session itself.
+    func captureOutput(
+        _ output: AVCaptureOutput, didDrop sampleBuffer: CMSampleBuffer,
+        from connection: AVCaptureConnection
+    ) {
+        let reason = CMGetAttachment(
+            sampleBuffer, key: kCMSampleBufferAttachmentKey_DroppedFrameReason,
+            attachmentModeOut: nil) as? String
+        frameDropped?(reason ?? "Unknown")
     }
 }

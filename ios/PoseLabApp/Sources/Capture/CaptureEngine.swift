@@ -69,6 +69,10 @@ final class CaptureEngine: @unchecked Sendable {
         camera.configurationFailed = { [weak self] message in
             self?.report(message)
         }
+        // Delivered on the camera queue, the same queue that owns `recorder`.
+        camera.frameDropped = { [weak self] reason in
+            self?.recorder?.noteCaptureDrop(reason: reason)
+        }
         camera.start()
     }
 

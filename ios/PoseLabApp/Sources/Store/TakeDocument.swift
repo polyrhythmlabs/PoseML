@@ -58,9 +58,18 @@ struct VideoInfo: Codable {
     var width: Int
     var height: Int
     var durationSeconds: Double
-    /// Frames the writer refused because it wasn't ready — non-zero means the recording
-    /// itself stuttered, which is worth knowing before blaming the model.
+    /// Frames the writer refused because it wasn't ready — the encoder fell behind.
     var droppedFrames: Int
+    /// Frames AVFoundation discarded before delivery, keyed by its reason string
+    /// (`FrameWasLate`, `OutOfBuffers`, `Discontinuity`, …).
+    ///
+    /// Read this alongside `droppedFrames`, never instead of it: the two count different
+    /// stages and neither implies the other. Writer refusals mean the encoder fell behind;
+    /// capture drops mean the frame never arrived. `FrameWasLate` in particular is the one
+    /// that *can* implicate inference — the camera queue hands each buffer to the writer
+    /// and dispatches inference away, so if it ever does block, this is where it shows up.
+    /// Both zero is the only reading that says the recording is clean.
+    var captureDrops: [String: Int]
 }
 
 struct PipelineInfo: Codable {
