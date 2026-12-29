@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Dance Match: results and replay</title>
+<link href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@700;900&family=Figtree:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#d5dae3;color:#182036;font:16px/1.45 Figtree,system-ui,sans-serif}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px 24px;border-bottom:2px solid #b9c1cf}
+.bar button{font:600 15px Figtree,system-ui,sans-serif;color:#182036;background:#fff;border:0;border-radius:8px;padding:9px 12px;cursor:pointer}
+.bar button[aria-pressed=true]{background:#182036;color:#fff}.bar b{margin-left:12px}
+main{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:32px;max-width:900px;margin:0 auto;padding:20px 24px}
+h2{font-size:21px;margin:14px 0 4px}p{margin:0;max-width:60ch}
+:focus-visible{outline:3px solid #58d3f2;outline-offset:2px}
+.phone{container-type:inline-size;width:100%;max-width:min(100%,calc((100vh - 110px)/2));aspect-ratio:1/2;margin:0 auto;border-radius:30px;overflow:hidden;position:relative;background:#1b0d3a}
+.in{--u:calc(100cqw/390);position:absolute;inset:0;color:#fff0cf;font-size:calc(var(--u)*15);line-height:1.3}
+.in canvas.v{position:absolute;inset:0;width:100%;height:100%;display:block}
+.in button{font:700 calc(var(--u)*16)/1 Figtree,system-ui,sans-serif;color:#fff0cf;background:rgba(183,163,226,.2);border:0;border-radius:calc(var(--u)*14);height:calc(var(--u)*46);padding:0 calc(var(--u)*14);cursor:pointer}
+.in button:active{transform:scale(.97)}
+.in button.main{background:#fff0cf;color:#1b0d3a}
+.in button[aria-pressed=true]{background:#fff0cf;color:#1b0d3a}
+.in button.ic{width:calc(var(--u)*46);padding:0;display:grid;place-items:center;flex:none}
+.in svg{width:calc(var(--u)*22);height:calc(var(--u)*22);fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.big{font-family:"Big Shoulders Display",Impact,sans-serif;font-weight:900;line-height:1}
+.row{display:flex;gap:calc(var(--u)*8);align-items:center}
+.sheet{position:absolute;left:0;right:0;bottom:0;height:calc(var(--u)*362);padding:calc(var(--u)*4) calc(var(--u)*20) calc(var(--u)*18);display:flex;flex-direction:column;justify-content:space-between;transition:opacity .45s,transform .55s cubic-bezier(.2,.9,.3,1)}
+.hide .sheet{opacity:0;transform:translateY(12%);pointer-events:none}
+#head{font-size:calc(var(--u)*29)}#sub{color:#d5c8ef;margin-top:calc(var(--u)*7)}
+.bars{display:flex;align-items:flex-end;gap:calc(var(--u)*2);height:calc(var(--u)*12);cursor:pointer;touch-action:none;position:relative}
+.bars::before{content:"";position:absolute;inset:calc(var(--u)*-14) 0}
+.bars i{flex:1;opacity:.7;border-radius:calc(var(--u)*2);transition:height .5s cubic-bezier(.2,1.3,.4,1),opacity .2s}
+.hide .bars i{height:0!important}
+.tally{display:flex;justify-content:space-between;margin-top:calc(var(--u)*16)}.tally div{text-align:left}.tally .big{font-size:calc(var(--u)*30)}.tally span{display:block;margin-top:calc(var(--u)*4);font-size:calc(var(--u)*14);font-weight:600}
+.fix{display:grid;grid-template-columns:repeat(3,1fr);gap:calc(var(--u)*8);margin-top:calc(var(--u)*10)}
+.in .fix button{height:calc(var(--u)*70);padding:calc(var(--u)*2) calc(var(--u)*8);display:flex;align-items:center;gap:calc(var(--u)*6);text-align:left;font-size:calc(var(--u)*14);line-height:1.4}
+.fix canvas{width:calc(var(--u)*48);height:calc(var(--u)*66);flex:none}
+.top{position:absolute;top:calc(var(--u)*16);left:calc(var(--u)*16);right:calc(var(--u)*16);justify-content:space-between}
+.top button{background:rgba(22,9,52,.62)}
+.ctl{position:absolute;left:calc(var(--u)*16);right:calc(var(--u)*16);bottom:calc(var(--u)*16);display:grid;gap:calc(var(--u)*10)}
+.ctl .bars{height:calc(var(--u)*10)}
+.ctl .bars::after{content:"";position:absolute;top:calc(var(--u)*-5);bottom:calc(var(--u)*-5);left:calc(var(--p,0)*100%);width:calc(var(--u)*3);margin-left:calc(var(--u)*-1.5);border-radius:9px;background:#fff}
+.ctl .row{justify-content:space-between}
+#err{display:none;padding:16px 24px;font-weight:700}
+@media(max-width:760px){main{grid-template-columns:1fr}}
+@media(prefers-reduced-motion:reduce){.sheet,.bars i{transition:none}}
+</style></head><body>
+<div class="bar"><button id="again">Play the reveal</button><b>Try a</b><button data-run="great" aria-pressed="true">Great run</button><button data-run="rough" aria-pressed="false">Rough run</button></div>
+<div id="err">The video didn't load. This page expects it at ios/DanceApp/Samples/Solo routine.mp4.</div>
+<main>
+<section><div class="phone"><div class="in hide" id="res"><canvas class="v"></canvas>
+ <div class="row top" style="justify-content:flex-end"><button class="ic" aria-label="Done"><svg viewBox="0 0 24 24"><path d="M5 5l14 14M19 5 5 19"/></svg></button></div>
+ <div class="sheet"><div><div class="big" id="head"></div><div id="sub"></div></div>
+ <div><div class="bars" role="group" aria-label="Move by move. Tap a bar to watch that move."></div>
+ <div class="tally"></div></div>
+ <div><b id="fixt"></b><div class="fix"></div></div>
+ <div class="row"><button class="main" id="watch" style="flex:1">Watch replay</button><button style="flex:1" id="dance">Dance again</button></div></div>
+</div></div><h2>Results</h2><p>Your best moments play under full lights while the score counts up. Tap to skip ahead. Tap a bar or a pose to open it in the replay.</p></section>
+<section><div class="phone"><div class="in" id="rep"><canvas class="v"></canvas>
+ <div class="row top"><button id="back">Results</button><button id="loopoff" hidden></button></div>
+ <div class="ctl"><div class="bars" role="slider" tabindex="0" aria-label="Position in the routine" aria-valuemin="0"></div>
+ <div class="row"><button class="ic" id="play" aria-label="Pause"></button><button id="speed" aria-label="Speed">100%</button><button id="skel" aria-pressed="false">Skeleton</button><button id="split" aria-pressed="false" class="ic" aria-label="Side by side"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="M12 4v16"/></svg></button><button id="loop" aria-pressed="false" class="ic" aria-label="Loop this move"><svg viewBox="0 0 24 24"><path d="M17 2l4 4-4 4M3 11V9a3 3 0 0 1 3-3h15M7 22l-4-4 4-4M21 13v2a3 3 0 0 1-3 3H3"/></svg></button></div></div>
+</div></div><h2>Replay</h2><p>You are the main view. Tap the small video to swap. The thin strip is your scrubber: golden is good, grey needs work.</p></section>
+</main>
+<script src="solo-routine.js"></script><script src="stage.js"></script>
+<script>
+const $=id=>document.getElementById(id),HEX=RGB.map(c=>`rgb(${c})`),GOLDC=`rgb(${GOLD})`,mmss=t=>Math.floor(t/60)+':'+String(Math.floor(t%60)).padStart(2,'0');
+moves.forEach(m=>{m.P=pose(m.k);m.great=m.r});
+// footage: one player per phone, each keeping its last good frame so scrubbing never flashes
+function film(muted){const v=document.createElement('video');v.src='../ios/DanceApp/Samples/Solo%20routine.mp4';v.muted=true;v.playsInline=true;v.preload='auto';v.onerror=()=>$('err').style.display='block';const f=document.createElement('canvas');f.width=R.w;f.height=R.h;
+ return{v,f,ok:false,t:0,grab(){if(v.readyState>1&&!v.seeking){f.getContext('2d').drawImage(v,0,0,R.w,R.h);this.ok=true;this.t=v.currentTime}}}}
+const A=film(),B=film();let run={},skel=false;
+
+// dancer in a lit room. o: E room level, show 0..1 full lights, ay/fill framing, plain for the small view
+function panel(c,film,who,x,y,w,h,o){const t=film.t,mir=who==='me',P=pose(t),r=frameRect(t,w,h,o.ay,o.fill),M=q=>[r.x+q[0]*r.k,r.y+q[1]*r.k];
+ c.save();c.beginPath();c.roundRect(x,y,w,h,o.rad||0);c.clip();c.translate(x,y);if(mir){c.translate(w,0);c.scale(-1,1)}
+ if(film.ok)c.drawImage(film.f,r.x,r.y,R.w*r.k,R.h*r.k);
+ if(!o.plain){const hip=P?M(P.p[19]):[w/2,h*.5],B0=cam.body*r.k,d=o.dim;
+  let g=c.createRadialGradient(hip[0],hip[1]-B0*.03,B0*.38,hip[0],hip[1],B0*1.05);g.addColorStop(0,'rgba(22,9,52,0)');g.addColorStop(.45,`rgba(22,9,52,${d*.55})`);g.addColorStop(1,`rgba(22,9,52,${d})`);c.fillStyle=g;c.fillRect(0,0,w,h);
+  c.save();c.globalCompositeOperation='screen';for(const lx of o.show?[.02,.98,.2,.8]:[.04,.96]){const L=lx<.5,al=(o.show||.8)*.27*(1+.25*o.pulse),sw=calm?0:Math.sin(o.beat*Math.PI/8+lx*9)*(o.show?34:20),tx=w*lx+(L?-1:1)*(o.show?-14:-10)+sw,col=L!==mir?PINK:BLUE;g=c.createLinearGradient(w*lx,0,tx,h*.7);g.addColorStop(0,`rgba(${col},${al*1.8})`);g.addColorStop(1,`rgba(${col},0)`);c.fillStyle=g;c.beginPath();c.moveTo(w*lx-4,-6);c.lineTo(w*lx+4,-6);c.lineTo(tx+52,h*.84);c.lineTo(tx-52,h*.84);c.fill()}c.restore();
+  // warm white ribbons
+  let amt=0;for(const m of moves)if(m.gold)amt=Math.max(amt,clamp((t-m.a)/.2)*clamp((m.b+.45-t)/.35));amt*=.6;
+  if(amt>.02)for(const j of [9,10]){const p=[];for(let i=0;i<=32;i++){const Q=t-i*.013>0?pose(t-i*.013):null;if(!Q||Q.c[j]<30)break;p.push(M(Q.p[j]))}const n=p.length;if(n<4||Math.hypot(p[0][0]-p[n-1][0],p[0][1]-p[n-1][1])<8)continue;
+   const U=[],V=[];p.forEach((q,i)=>{const a=p[Math.max(0,i-1)],b=p[Math.min(n-1,i+1)],dx=b[0]-a[0],dy=b[1]-a[1],l=Math.hypot(dx,dy)||1,f=3.75*w/W*(1-i/(n-1));U.push([q[0]-dy/l*f,q[1]+dx/l*f]);V.unshift([q[0]+dy/l*f,q[1]-dx/l*f])});
+   g=c.createLinearGradient(...p[0],...p[n-1]);g.addColorStop(0,`rgba(255,250,242,${amt})`);g.addColorStop(1,'rgba(255,250,242,0)');c.save();c.shadowColor=`rgba(62,34,120,${amt*.7})`;c.shadowBlur=6*o.px;c.fillStyle=g;c.beginPath();U.concat(V).forEach((q,i)=>i?c.lineTo(...q):c.moveTo(...q));c.fill();c.restore()}}
+ if(o.skel&&P){const lw=o.plain?2.5:w<250?3.5:5,cols=['#fff',`rgb(${BLUE})`,`rgb(${PINK})`];c.save();c.shadowColor='#160934';c.shadowBlur=o.plain?2:7;for(const [a,b,k] of BONES)if(Math.min(P.c[a],P.c[b])>25)line(c,[M(P.p[a]),M(P.p[b])],lw,cols[mir&&k?3-k:k]);c.shadowBlur=0;if(!o.plain)for(let j=5;j<17;j++)if(P.c[j]>25)disc(c,...M(P.p[j]),lw*.95,'#fff');c.restore()}
+ c.restore()}
+function beatAt(t){const i=clamp(search(R.beats,t),0,R.beats.length-2),f=clamp((t-R.beats[i])/(R.beats[i+1]-R.beats[i]));return{beat:i+f,pulse:calm?0:Math.exp(-f*5)}}
+function prep(cv){const w=cv.clientWidth,p=Math.round(w*Math.min(2,devicePixelRatio||1));if(cv.width!==p){cv.width=p;cv.height=p*2}const c=cv.getContext('2d'),k=p/W;c.setTransform(k,0,0,k,0,0);return[c,k]}
+function edges(c,h,k){for(const s of [0,1]){const g=c.createLinearGradient(s?W:0,0,s?W-60:60,0),q=s?BLUE:PINK;g.addColorStop(0,`rgba(${q},${k})`);g.addColorStop(1,`rgba(${q},0)`);c.fillStyle=g;c.fillRect(s?W-60:0,0,60,h)}}
+
+// a run: scores for every move, then everything the results screen says about them
+function setRun(kind){moves.forEach((m,i)=>m.r=kind==='great'?m.great:Math.max(0,m.great-1-(i%3===0?1:0)-(i%7===2?1:0)));
+ let c=0,pts=0;run={kind,count:[0,0,0,0,0],streak:0,from:0};let st=0;moves.forEach((m,i)=>{run.count[m.r]++;pts+=PTS[m.r]*(m.gold?2:1);if(m.r>1){if(!c)st=i;c++;if(c>run.streak){run.streak=c;run.from=moves[st].a}}else c=0});
+ run.score=Math.round(pts/maxP*1e4);run.thr=[2000,3500,5000,6500,8000];run.stars=run.thr.filter(x=>run.score>=x).length;
+ // highlights: the best gold moves, else the best-scoring moves
+ run.clips=[...moves].sort((a,b)=>b.r-a.r||b.gold-a.gold).slice(0,3).sort((a,b)=>a.a-b.a);
+ const worst=[];[...moves].sort((a,b)=>a.r-b.r||b.gold-a.gold).forEach(m=>{if(worst.length<3&&worst.every(w=>Math.abs(w.a-m.a)>2.5))worst.push(m)});run.fix=worst.sort((a,b)=>a.a-b.a);
+ $('head').textContent=`${run.streak} moves in a row`;
+ $('sub').textContent=`Best streak, from ${mmss(run.from)}. Your timing is on.`;
+ document.querySelectorAll('.bars').forEach(b=>{b.innerHTML='';moves.forEach((m,i)=>{const e=document.createElement('i');e.style.height=[25,45,65,85,100][m.r]+'%';e.style.background=m.gold&&m.r>1?GOLDC:HEX[m.r];e.style.transitionDelay=b.closest('#res')?i*9+'ms':'0s';b.append(e)})});
+ document.querySelector('.tally').innerHTML=[4,3,2,1,0].map(r=>`<div style="color:${HEX[r]}"><div class="big">${run.count[r]}</div><span>${LABEL[r]}</span></div>`).join('');
+ $('fixt').textContent='Practise these next';const fx=document.querySelector('.fix');fx.innerHTML='';
+ run.fix.forEach(m=>{const b=document.createElement('button'),k=document.createElement('canvas');k.width=144;k.height=198;const x=k.getContext('2d');x.scale(3,3);icon(x,m.P,24,62,52,'#b7a3e2');b.append(k);const s=document.createElement('span');s.innerHTML=`${mmss(m.a)}<br><span style="color:${HEX[m.r]}">${LABEL[m.r]}</span>`;b.append(s);b.setAttribute('aria-label',`Practise the move at ${mmss(m.a)}, ${LABEL[m.r]}`);b.onclick=()=>practise(m);fx.append(b)});
+ document.querySelectorAll('[data-run]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.run===kind));reveal()}
+
+// results
+let t0=0,clip=0;const REV=calm?0:2.9;
+function reveal(){t0=performance.now();clip=0;$('res').classList.toggle('hide',!calm);const m=run.clips[0];A.v.currentTime=Math.max(0,m.a-.7);A.v.playbackRate=.75;A.v.play().catch(()=>{})}
+function drawResults(now){const cv=document.querySelector('#res canvas.v'),[c,k]=prep(cv),rt=(now-t0)/1000+(calm?9:0),m=run.clips[clip],bt=beatAt(A.t),HH=474;
+ if(A.v.currentTime>m.b+.7||A.v.ended){clip=(clip+1)%run.clips.length;A.v.currentTime=Math.max(0,run.clips[clip].a-.7);if(A.v.paused)A.v.play().catch(()=>{})}
+ A.grab();c.fillStyle='#1b0d3a';c.fillRect(0,0,W,H);
+ const lit=clamp((rt-1.7)/.7),show=mix(.25,run.kind==='great'?1:.65,lit),count=clamp((rt-.35)/1.6),shown=Math.round(run.score*(1-Math.pow(1-count,2.4)));
+ panel(c,A,'me',0,0,W,HH,{ay:.62,fill:.6,dim:mix(.97,.6,lit),show,...bt,px:k});
+ if(lit<1){c.fillStyle=`rgba(22,9,52,${.62*(1-lit)})`;c.fillRect(0,0,W,HH)}
+ let flash=0;run.thr.forEach((th,i)=>{if(run.score<th)return;const at=.35+1.6*(1-Math.pow(1-th/run.score,1/2.4)),a=rt-at;if(a>0)flash=Math.max(flash,clamp(1-a/.45)*(.35+i*.11))});edges(c,HH,flash);
+ let g=c.createLinearGradient(0,0,0,190);g.addColorStop(0,'rgba(22,9,52,.8)');g.addColorStop(1,'rgba(22,9,52,0)');c.fillStyle=g;c.fillRect(0,0,W,190);
+ g=c.createLinearGradient(0,HH-120,0,HH);g.addColorStop(0,'rgba(27,13,58,0)');g.addColorStop(1,'#1b0d3a');c.fillStyle=g;c.fillRect(0,HH-120,W,121);
+ // the score grows out of the spot it held during the dance
+ const z=calm?1:clamp(rt/.35),e=1-Math.pow(1-z,3);text(c,shown.toLocaleString('en-US'),20,mix(62,102,e),mix(48,98,e),'#fff0cf');
+ run.thr.forEach((th,i)=>{const x=34+i*32,y=136;star(c,x,y,10,'rgba(255,255,255,.3)');if(run.score<th)return;const a=rt-(.35+1.6*(1-Math.pow(1-th/run.score,1/2.4)));if(a<=0)return;const p=calm?1:1+1.1*Math.max(0,1-a/.28);star(c,x,y,15*p,'#ffcf7d');if(a<.5&&!calm){c.beginPath();c.arc(x,y,15+a*60,0,TAU);c.lineWidth=2.5;c.strokeStyle=`rgba(255,207,125,${1-a/.5})`;c.stroke()}});
+ if(rt>REV)$('res').classList.remove('hide')}
+
+// replay
+let view='me',since=-1e4,loop=null,ev={at:-9},prev=0;const INS={x:W-104,y:436,w:90,h:142};
+const SP=[1,.75,.5];let sp=0;
+const playIcon=()=>{const p=B.v.paused;$('play').innerHTML=p?'<svg viewBox="0 0 24 24"><path d="M7 4l13 8-13 8z" fill="currentColor"/></svg>':'<svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14" stroke-width="4"/></svg>';$('play').setAttribute('aria-label',p?'Play':'Pause')};
+B.v.onplay=B.v.onpause=playIcon;
+const speed=i=>{sp=i;B.v.playbackRate=SP[i];$('speed').textContent=SP[i]*100+'%'};
+function setLoop(m){loop=m;$('loop').setAttribute('aria-pressed',!!m);const b=$('loopoff');b.hidden=!m;if(m)b.textContent=`Looping ${mmss(m.a)}. Stop`}
+function go(t){B.v.currentTime=clamp(t,0,R.dur-.05);if(B.v.paused)B.v.play().catch(()=>{})}
+function practise(m){setLoop(m);speed(2);go(m.a-.5)}
+const moveAt=t=>moves[clamp(moves.findIndex(m=>m.b>t),0,moves.length-1)];
+function drawReplay(now){const cv=document.querySelector('#rep canvas.v'),[c,k]=prep(cv);
+ if(loop&&(B.v.currentTime>loop.b+.35||B.v.currentTime<loop.a-1.2)&&!B.v.seeking)B.v.currentTime=Math.max(0,loop.a-.5);if(B.v.ended)go(0);
+ B.grab();const t=B.t,bt=beatAt(t),VH=624,o={dim:.42,show:0,...bt,px:k,skel},other=view==='me'?'choreo':'me',f=clamp((now-since)/380),z=calm?1:1-Math.pow(1-f,3);
+ c.fillStyle='#1b0d3a';c.fillRect(0,0,W,H);
+ if(view==='split'){panel(c,B,'choreo',0,0,W/2-1,VH,o);panel(c,B,'me',W/2+1,0,W/2-1,VH,o)}
+ else if(z<1){panel(c,B,other,0,0,W,VH,o);panel(c,B,view,mix(INS.x,0,z),mix(INS.y,0,z),mix(INS.w,W,z),mix(INS.h,VH,z),{...o,rad:14*(1-z)})}else panel(c,B,view,0,0,W,VH,o);
+ let g=c.createLinearGradient(0,0,0,170);g.addColorStop(0,'rgba(22,9,52,.7)');g.addColorStop(1,'rgba(22,9,52,0)');c.fillStyle=g;c.fillRect(0,0,W,170);
+ g=c.createLinearGradient(0,VH-60,0,VH);g.addColorStop(0,'rgba(27,13,58,0)');g.addColorStop(1,'#1b0d3a');c.fillStyle=g;c.fillRect(0,VH-60,W,61);
+ if(view==='split'){text(c,'Choreo',20,VH-40,22,'#fff');text(c,'Me',W/2+16,VH-40,22,'#fff')}
+ else if(z>=1){panel(c,B,other,INS.x,INS.y,INS.w,INS.h,{plain:true,rad:14,skel});c.beginPath();c.roundRect(INS.x,INS.y,INS.w,INS.h,14);c.lineWidth=2.5;c.strokeStyle='#fff0cf';c.stroke();text(c,other==='me'?'Me':'Choreo',INS.x+8,INS.y+INS.h-9,18,'#fff');const u=INS.x+INS.w-17,v=INS.y+17;disc(c,u,v,11,'rgba(22,9,52,.75)');for(const d of [-1,1]){line(c,[[u-5*d,v+3*d],[u+5*d,v+3*d]],1.8,'#fff');line(c,[[u+2*d,v],[u+5*d,v+3*d],[u+2*d,v+6*d]],1.8,'#fff')}}
+ // rating of the move just finished, from the video's own time so it is right when scrubbing
+ const d=[...moves].reverse().find(m=>m.b<=t);if(d&&t-d.b<.9){const a=t-d.b,gold=d.gold&&d.r>1;c.save();c.globalAlpha=clamp((.9-a)/.25);c.shadowColor='rgba(22,9,52,.7)';c.shadowBlur=14*k;const q=calm?1:mix(1.25,1,clamp(a/.12));c.translate(20,140);c.scale(q,q);text(c,gold?'Gold':LABEL[d.r],0,0,gold?90:SIZE[d.r]*.9,gold?GOLDC:HEX[d.r]);c.restore()}
+ // pose timeline
+ const hx=58,s=84;for(const m of moves){const dd=m.k-t,x=hx+dd*s;if(x<-50||x>W+50)continue;const near=clamp(1-Math.abs(dd)/.35);icon(c,m.P,x,672,60+6*near,dd<-.18?'#54407c':m.gold?GOLDC:near>.05?'#fff':'#b7a3e2')}
+ c.beginPath();c.roundRect(hx-36,600,72,78,14);c.lineWidth=3;c.strokeStyle='#fff0cf';c.stroke();
+ const b=document.querySelector('#rep .bars'),cur=moveAt(t),i0=moves.indexOf(cur),p=(i0+clamp((t-cur.a)/(cur.b-cur.a)))/moves.length;b.style.setProperty('--p',p);b.setAttribute('aria-valuenow',Math.round(t));b.setAttribute('aria-valuetext',mmss(t));[...b.children].forEach((e,i)=>e.style.opacity=loop?(moves[i]===loop?1:.25):i===i0?1:.7)}
+function frame(now){drawResults(now);drawReplay(now);requestAnimationFrame(frame)}
+
+// controls
+const barMove=(b,e)=>{const q=b.getBoundingClientRect();return clamp((e.clientX-q.left)/q.width,0,.9999)*moves.length};
+document.querySelector('#res .bars').onclick=e=>{e.stopPropagation();setLoop(null);go(moves[Math.floor(barMove(e.currentTarget,e))].a-.3)};
+const sb=document.querySelector('#rep .bars');let drag=false,was=false;const scrub=e=>{const p=barMove(sb,e),m=moves[Math.floor(p)];B.v.currentTime=mix(m.a,m.b,p%1)};
+sb.onpointerdown=e=>{drag=true;was=!B.v.paused;sb.setPointerCapture(e.pointerId);setLoop(null);B.v.pause();scrub(e)};sb.onpointermove=e=>drag&&scrub(e);sb.onpointerup=sb.onpointercancel=()=>{if(drag&&was)B.v.play();drag=false};
+sb.setAttribute('aria-valuemax',Math.round(R.dur));sb.onkeydown=e=>{const i=moves.indexOf(moveAt(B.t)),n=e.key==='ArrowRight'?i+1:e.key==='ArrowLeft'?i-1:null;if(n!==null){e.preventDefault();setLoop(null);B.v.currentTime=moves[clamp(n,0,moves.length-1)].a}};
+$('play').onclick=()=>B.v.paused?B.v.play():B.v.pause();$('speed').onclick=()=>speed((sp+1)%3);
+$('skel').onclick=()=>{skel=!skel;$('skel').setAttribute('aria-pressed',skel)};
+$('split').onclick=()=>{view=view==='split'?'me':'split';since=-1e4;$('split').setAttribute('aria-pressed',view==='split')};
+$('loop').onclick=()=>setLoop(loop?null:moveAt(B.t));$('loopoff').onclick=()=>{setLoop(null);speed(0)};
+document.querySelector('#rep canvas.v').onclick=e=>{const q=e.currentTarget.getBoundingClientRect(),x=(e.clientX-q.left)/q.width*W,y=(e.clientY-q.top)/q.height*H;if(view!=='split'&&x>INS.x-12&&y>INS.y-12&&y<INS.y+INS.h+12){view=view==='me'?'choreo':'me';since=performance.now()}};
+$('res').onclick=e=>{if($('res').classList.contains('hide'))t0=performance.now()-REV*1000};
+$('watch').onclick=()=>{setLoop(null);speed(0);go(0)};$('dance').onclick=$('again').onclick=reveal;$('back').onclick=reveal;
+document.querySelectorAll('[data-run]').forEach(b=>b.onclick=()=>setRun(b.dataset.run));
+setRun('great');playIcon();B.v.play().catch(()=>{});requestAnimationFrame(frame);
+</script></body></html>

@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Adjust Dance: home and learning</title>
+<link href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@700;900&family=Figtree:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#d5dae3;color:#182036;font:16px/1.45 Figtree,system-ui,sans-serif}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px 24px;border-bottom:2px solid #b9c1cf}
+.bar button{font:600 15px Figtree,system-ui,sans-serif;color:#182036;background:#fff;border:0;border-radius:8px;padding:9px 12px;cursor:pointer}
+.bar button[aria-pressed=true]{background:#182036;color:#fff}.bar b{margin-left:12px}
+main{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:32px;max-width:900px;margin:0 auto;padding:20px 24px}
+h2{font-size:21px;margin:14px 0 4px}p{margin:0;max-width:60ch}
+:focus-visible{outline:3px solid #58d3f2;outline-offset:2px}
+.phone{container-type:inline-size;width:100%;max-width:min(100%,calc((100vh - 155px)/2));aspect-ratio:1/2;margin:0 auto;border-radius:30px;overflow:hidden;position:relative;background:#1b0d3a}
+.in{--u:calc(100cqw/390);position:absolute;inset:0;color:#fff0cf;font-size:calc(var(--u)*15);line-height:1.3}
+.in canvas.v{position:absolute;inset:0;width:100%;height:100%;display:block}
+.in button{font:700 calc(var(--u)*16)/1 Figtree,system-ui,sans-serif;color:#fff0cf;background:rgba(183,163,226,.2);border:0;border-radius:calc(var(--u)*14);height:calc(var(--u)*46);padding:0 calc(var(--u)*14);cursor:pointer}
+.in button:active{transform:scale(.97)}
+.in button.main{background:#fff0cf;color:#1b0d3a}
+.in button[aria-pressed=true]{background:#fff0cf;color:#1b0d3a}
+.in button.ic{width:calc(var(--u)*46);padding:0;display:grid;place-items:center;flex:none}
+.in svg{width:calc(var(--u)*22);height:calc(var(--u)*22);fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.big{font-family:"Big Shoulders Display",Impact,sans-serif;font-weight:900;line-height:1}
+.row{display:flex;gap:calc(var(--u)*8);align-items:center}
+
+.top{position:absolute;top:calc(var(--u)*16);left:calc(var(--u)*20);right:calc(var(--u)*16);justify-content:space-between}
+.in .top button{background:rgba(22,9,52,.62)}
+.foot{position:absolute;left:calc(var(--u)*20);right:calc(var(--u)*20);bottom:calc(var(--u)*20);transition:opacity .3s,transform .4s cubic-bezier(.2,.9,.3,1)}
+.away .foot,.away .top{opacity:0;pointer-events:none}.away .foot{transform:translateY(6%)}
+.info{transition:opacity .2s,transform .35s cubic-bezier(.2,.9,.3,1)}.info.out{opacity:0;transform:translateX(calc(var(--d,1)*var(--u)*-24))}
+.title{font-size:calc(var(--u)*50);text-wrap:balance}
+.dim{color:#d5c8ef}
+.info .dim{margin-top:calc(var(--u)*8)}
+.best{margin-top:calc(var(--u)*12);height:calc(var(--u)*30);gap:calc(var(--u)*12)}.best .big{font-size:calc(var(--u)*30)}
+.in .best svg{width:calc(var(--u)*110);height:calc(var(--u)*20);stroke:none}
+.go{margin-top:calc(var(--u)*20)}.in .go button{flex:1;height:calc(var(--u)*52);padding:0;font-size:calc(var(--u)*16)}
+.strip{display:flex;gap:calc(var(--u)*8);margin-top:calc(var(--u)*20)}
+.in .strip button{padding:0;width:calc(var(--u)*52);height:calc(var(--u)*68);border-radius:calc(var(--u)*12);overflow:hidden;opacity:.6;display:grid;place-items:center;transition:opacity .2s}
+.in .strip button[aria-pressed=true]{opacity:1;box-shadow:0 0 0 calc(var(--u)*2.5) #fff0cf;background:none}
+.strip canvas{width:100%;height:100%;display:block}
+.parts{display:grid;grid-template-columns:repeat(4,1fr);gap:calc(var(--u)*8);margin-top:calc(var(--u)*18)}
+.in .parts button{background:none;padding:0;height:auto;border-radius:calc(var(--u)*12);text-align:left;font-size:calc(var(--u)*14);font-weight:600;line-height:1.3;color:#d5c8ef}
+.parts canvas{display:block;width:100%;height:calc(var(--u)*70);border-radius:calc(var(--u)*12);margin-bottom:calc(var(--u)*6);opacity:.6}
+.in .parts button[aria-pressed=true]{background:none;color:#fff0cf}.parts [aria-pressed=true] canvas{opacity:1;box-shadow:0 0 0 calc(var(--u)*2.5) #fff0cf}
+.menu{position:absolute;right:calc(var(--u)*16);top:calc(var(--u)*70);display:grid;gap:calc(var(--u)*6);padding:calc(var(--u)*8);border-radius:calc(var(--u)*18);background:#2b1756}.menu[hidden]{display:none}
+.in .menu button{text-align:left;background:none}.in .menu button:hover{background:rgba(183,163,226,.2)}
+.lead{font-size:calc(var(--u)*46);text-wrap:balance}
+.col{display:grid;gap:calc(var(--u)*10);margin-top:calc(var(--u)*22)}.in .col button{height:calc(var(--u)*52)}
+.meter{height:calc(var(--u)*5);border-radius:9px;background:rgba(183,163,226,.25);margin-top:calc(var(--u)*16);overflow:hidden}.meter i{display:block;height:100%;width:100%;transform-origin:left;transform:scaleX(var(--p,0));background:#fff0cf}
+[hidden]{display:none!important}
+#err{display:none;padding:16px 24px;font-weight:700}
+@media(max-width:760px){main{grid-template-columns:1fr}}
+@media(prefers-reduced-motion:reduce){.foot,.info{transition:none}}
+</style></head><body>
+<div class="bar" id="mv"></div>
+<div id="err">The video didn't load. This page expects it at ios/DanceApp/Samples/Solo routine.mp4.</div>
+<main>
+<section><div class="phone"><div class="in" id="home"><canvas class="v" role="img" aria-label="Adjust Dance"></canvas>
+
+ <div class="foot"><div class="col"><button class="main" id="choose">Choose a video</button></div></div>
+</div></div><h2>Home</h2><p>The name slides together once when the app opens, then stays still. One button, straight to Photos.</p></section>
+<section><div class="phone"><div class="in" id="add"><canvas class="v"></canvas>
+ <div class="row top" style="justify-content:flex-end"><button class="ic" id="close" aria-label="Back to home"><svg viewBox="0 0 24 24"><path d="M5 5l14 14M19 5 5 19"/></svg></button></div>
+ <div class="foot" id="fLearn"><div class="big lead" id="found"></div><div class="dim" style="margin-top:calc(var(--u)*8)">Learning your video</div><div class="meter"><i></i></div></div>
+ <div class="foot" id="fDone" hidden><div class="info" id="info"><div class="big lead"></div><div class="dim"></div></div>
+ <div class="parts" id="parts" role="group" aria-label="What to dance"></div>
+ <div class="row go"><button class="main" id="live2">Dance it live</button><button>Score a video</button></div></div>
+</div></div><h2>After choosing</h2><p>The app learns the video and splits it into parts. Tap one, or swipe, to preview it.</p></section>
+</main>
+<script src="solo-routine.js"></script><script src="stage.js"></script><script src="panel.js"></script>
+<script>
+const D=film(),T=film();
+// parts, cut on the routine's own moves (four moves is one eight-count)
+const mid=Math.round(moves.length/8)*4,end=Math.max(mid,moves.length-12),part=(name,i,j,from)=>({name,i,j,a:moves[i].a,b:moves[j-1].b,from:from??moves[i].a,n:j-i});
+const PARTS=[part('Full routine',0,moves.length,14.4),part('First half',0,mid,4.6),part('Second half',mid,moves.length),part('Big finish',end,moves.length)];
+let cur=0,swapAt=-1e4;
+function fill(){const p=PARTS[cur],q=$('info').children;q[0].textContent=cur?p.name:'Ready to dance';q[1].textContent=`${cur?'':'Full routine, '}${p.n} moves, ${Math.round(p.b-p.a)} seconds`;[...$('parts').children].forEach((b,i)=>b.setAttribute('aria-pressed',i===cur))}
+function pick(i){i=(i+PARTS.length)%PARTS.length;if(i===cur)return;$('info').style.setProperty('--d',i>cur?1:-1);$('info').classList.add('out');cur=i;swapAt=performance.now();setTimeout(()=>{D.v.currentTime=PARTS[cur].from;fill();$('info').classList.remove('out')},calm?0:200)}
+PARTS.forEach((p,i)=>{const b=document.createElement('button'),k=document.createElement('canvas');k.width=243;k.height=210;b.append(k,p.name);b.onclick=()=>pick(i);p.c=k;$('parts').append(b)});
+(async()=>{for(const p of PARTS){const m=moves[p.i+Math.min(2,p.n-1)],at=p.i||p.n<moves.length?m.k:16.4;await new Promise(ok=>{T.v.onseeked=ok;const go=()=>T.v.currentTime=at;T.v.readyState?go():T.v.onloadedmetadata=go});const q=frameRect(T.v.currentTime,243,210,.5,.8);p.c.getContext('2d').drawImage(T.v,q.x,q.y,R.w*q.k,R.h*q.k)}T.v.removeAttribute('src');T.v.load()})();
+let liveAt=null,liveOn=null;
+const fade=(c,y0,y1)=>{const g=c.createLinearGradient(0,y0,0,y1);g.addColorStop(0,'rgba(27,13,58,0)');g.addColorStop(1,'#1b0d3a');c.fillStyle=g;c.fillRect(0,y0,W,y1-y0+1);c.fillStyle='#1b0d3a';c.fillRect(0,y1,W,H-y1)};
+const shade=c=>{const g=c.createLinearGradient(0,0,0,130);g.addColorStop(0,'rgba(22,9,52,.75)');g.addColorStop(1,'rgba(22,9,52,0)');c.fillStyle=g;c.fillRect(0,0,W,130)};
+// lights go down, three counts, then (in the app) the dance starts
+function startLive(el){liveAt=performance.now();liveOn=el;el.classList.add('away')}
+function countdown(c,el,now){if(liveOn!==el)return;const a=(now-liveAt)/1000,d=clamp(a/.45);c.fillStyle=`rgba(22,9,52,${.86*d})`;c.fillRect(0,0,W,H);const n=Math.floor((a-.5)/.8);if(a>.5&&n<3){const f=((a-.5)%.8)/.8,z=calm?1:mix(1.5,1,1-Math.pow(1-clamp(f/.25),3));edges(c,H,(1-f)*(.35+n*.2));c.save();c.globalAlpha=clamp((1-f)/.25);c.translate(W/2,H/2+90);c.scale(z,z);text(c,String(3-n),0,0,280,'#fff0cf','center');c.restore()}
+ if(a>3.1){el.classList.remove('away');liveOn=null}}
+
+// The logo: a pink copy and a blue copy slide together once and become one. Then it stays still.
+let openAt=null;
+function drawHome(now){const [c,k]=prep(document.querySelector('#home canvas.v'));openAt??=now;const a=(now-openAt)/1000,f=calm?1:clamp((a-.35)/.8),apart=Math.pow(1-f,3)*16,solid=calm?1:clamp((a-1)/.25);
+ c.fillStyle='#1b0d3a';c.fillRect(0,0,W,H);let g=c.createRadialGradient(195,300,20,195,300,330);g.addColorStop(0,'#3d2375');g.addColorStop(1,'#1b0d3a');c.fillStyle=g;c.fillRect(0,0,W,660);
+ // four lights sweep slowly at their own pace, crossing behind the name
+ c.save();c.globalCompositeOperation='screen';[[14,PINK,.38,.42,0,95,130],[376,BLUE,.38,.36,2.1,295,130],[120,BLUE,.17,.27,4,150,150],[270,PINK,.17,.31,1.2,240,150]].forEach(([x,q,al,sp,ph,mid,sweep])=>{const t=calm?0:now/1000,tx=mid+sweep*Math.sin(t*sp+ph),b=al*(1+.18*Math.sin(t*sp*1.7+ph));g=c.createLinearGradient(x,0,tx,640);g.addColorStop(0,`rgba(${q},${b})`);g.addColorStop(1,`rgba(${q},0)`);c.fillStyle=g;c.beginPath();c.moveTo(x-5,-6);c.lineTo(x+5,-6);c.lineTo(tx+88,660);c.lineTo(tx-88,660);c.fill()});c.restore();
+ const rows=['Adjust','Dance'].map(w=>{c.font=F.replace('$',100);const px=100*350/c.measureText(w).width;return{w,px,cap:px*.72}});let y=318-(rows[0].cap+rows[1].cap+22)/2;
+ for(const q of rows){y+=q.cap;if(solid<1){text(c,q.w,20-apart,y,q.px,`rgb(${PINK})`);c.save();c.globalCompositeOperation='screen';text(c,q.w,20+apart,y,q.px,`rgb(${BLUE})`);c.restore()}c.save();c.globalAlpha=solid;text(c,q.w,20,y,q.px,'#fff0cf');c.restore();y+=22}}
+
+// first launch, learning, ready
+let st='learn',stAt=0,seen=0,seenAt=0;
+function state(x){st=x;stAt=performance.now();liveOn=null;$('add').classList.remove('away');$('fLearn').hidden=x!=='learn';$('fDone').hidden=x!=='done';
+ if(x==='learn'){seen=0;D.v.playbackRate=4;D.v.currentTime=0;D.v.play().catch(()=>{})}if(x==='done'){D.v.playbackRate=1;cur=0;swapAt=-1e4;fill();D.v.currentTime=PARTS[0].from;D.v.play().catch(()=>{})}}
+function drawAdd(now){const [c,k]=prep(document.querySelector('#add canvas.v')),a=(now-stAt)/1000;c.fillStyle='#1b0d3a';c.fillRect(0,0,W,H);
+{const HH=520;if(st==='learn'&&(D.v.ended||D.v.currentTime>=R.dur-.15))return state('done');const pt=PARTS[cur];if(st==='done'&&!D.v.seeking&&now-swapAt>400&&(D.v.currentTime>pt.b||D.v.currentTime<pt.a-.6||D.v.ended)){D.v.currentTime=pt.from;if(D.v.paused)D.v.play().catch(()=>{})}D.grab();const t=D.t,ln=st==='learn',lit=ln?0:clamp(a/.7);
+  panel(c,D,'choreo',0,0,W,HH,{ay:.5,fill:.6,dim:ln?.85:mix(.85,.5,lit),show:ln?0:lit,...beatAt(t),px:k,skel:ln});if(!ln){const sw=(now-swapAt)/1000,dk=sw<.22?sw/.22:1-clamp((sw-.32)/.45);if(dk>0){c.fillStyle=`rgba(22,9,52,${dk})`;c.fillRect(0,0,W,HH)}edges(c,HH,Math.max(.8*(1-clamp(a/.8)),sw>.32?.5*(1-clamp((sw-.32)/.58)):0))}fade(c,HH-110,HH-10);
+  if(ln){const n=moves.filter(m=>m.b<=t).length;if(n!==seen){seen=n;seenAt=now;$('found').textContent=n===1?'1 move found':n+' moves found'}if(!n)$('found').textContent='Finding the moves';
+   const f=calm?1:1-Math.pow(1-clamp((now-seenAt)/220),3);for(let i=0;i<6;i++){const m=moves[n-1-i];if(!m)break;const x=330-(i-1+f)*66-(0),pop=i===0?f:1;c.save();c.globalAlpha=(i===0?f:1)*(i>4?1-f:1);icon(c,m.P,x,590-(1-pop)*70,62*mix(1.5,1,pop),m.gold?GOLDC:i===0?'#fff':'#b7a3e2');c.restore()}
+   document.querySelector('.meter').style.setProperty('--p',t/R.dur)}}
+ countdown(c,$('add'),now)}
+function frame(now){drawHome(now);drawAdd(now);requestAnimationFrame(frame)}
+
+{const v=document.querySelector('#add canvas.v');let x=null;v.style.touchAction='pan-y';v.onpointerdown=e=>{x=e.clientX;v.setPointerCapture(e.pointerId)};v.onpointerup=e=>{if(st==='done'&&x!==null&&Math.abs(e.clientX-x)>36)pick(cur+(e.clientX<x?1:-1));x=null}}
+{const b=document.createElement('button');b.textContent='Skip to ready';b.onclick=()=>state('done');$('mv').append(b)}
+{const b=document.createElement('button');b.textContent='Play the opening';b.onclick=()=>openAt=null;$('mv').prepend(b)}
+$('choose').onclick=()=>state('learn');$('close').onclick=()=>state('learn');$('live2').onclick=()=>startLive($('add'));
+state('learn');requestAnimationFrame(frame);
+</script></body></html>
