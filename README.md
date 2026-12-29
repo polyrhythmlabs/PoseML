@@ -7,6 +7,59 @@ overriding priority** — see [`PLAN.md`](./PLAN.md).
 📖 **[`PIPELINE.md`](./PIPELINE.md) — how the whole thing works** (offline conversion, the
 per-frame runtime path, coordinate spaces, the parity harness). Start there.
 
+## Dance Match: any choreography video becomes a game
+
+`ios/DanceApp` is the demo of what this is for. Import a dance video and tap who to follow (the
+central dancer is preselected; the picker is skipped if there's only one person). It tracks them
+through the whole clip, finds the beat and cuts the routine into moves. Then either:
+
+- **Dance it live**: scored move by move by the front camera, and recorded; or
+- **Score a video of me**: submit a clip of yourself. It can start or stop anywhere in the routine.
+
+Both end with a score and a synced side-by-side with the dancer.
+
+```bash
+make setup && make models && make coreml && make rtmpose   # once: build the models
+scripts/deploy-dance.sh                                    # build, sign, install on a paired iPhone
+```
+
+Any `*.mp4` in `ios/DanceApp/Samples/` (git-ignored) becomes a routine on first launch.
+
+The game uses the **dancer pipeline** (`PoseMLKit/Dancer`, `PoseMLKit/Choreo`), not the older
+BlazePose `PosePipeline`:
+
+| | PCK@.1 | PCK@.2 | person missed |
+| --- | --- | --- | --- |
+| BlazePose full (`PosePipeline`) | 56.2% | 81.4% | 21 / 400 |
+| BlazePose heavy | 62.2% | 84.9% | 21 / 400 |
+| Apple Vision body pose | 75.7% | 90.6% | 4 / 400 |
+| **RTMPose-m (`DancerTracker`, Neural Engine)** | **84.8%** | **94.5%** | **2 / 400** |
+
+400 COCO val images with one dominant person; 12 limb and torso joints; error relative to torso
+length; BlazePose and RTMPose measured after tracking settles. COCO is RTMPose's home domain and
+BlazePose defines hips slightly differently, so read the gap as "clearly better", not exact.
+
+- **Steady state is one model call** on a crop predicted from the last pose. The person finder
+  only runs to acquire, re-acquire, or when the tracked torso colour changes.
+- **SiLU is exported as `0.5*x*(1+tanh(x/2))`.** The Neural Engine's sigmoid is approximate, and
+  `x*sigmoid(x)` amplified that into visible keypoint error (`convert/rtmpose_to_coreml.py`).
+- **Picking** (`DancerPicker`) shows a dozen moments; tracking runs outwards in both directions
+  from the one chosen. Shirt and trouser colour keep it on that person, and if they leave the
+  frame it waits rather than follow someone else.
+- **Submitted videos are lined up automatically** (`Aligner`) from the music and the dancing,
+  each of which works alone. Only the moves the video covers are scored.
+- **Scoring** (`MoveScorer`) compares limb vectors in units of each person's own limb length, plus
+  limb velocity, over a small timing search. Frames are stamped with the song time at which the
+  shutter fired, so processing time never counts against the player.
+
+`swift run -c release posebench` measures all of this: `coco` (accuracy), `latency`, `track`
+(video analysis), `beats`, `score` (rating calibration), `pick` (picker
+suggestions), `compare` (alignment and score of a submitted video). On a device, launch the app with
+`-bench`, or with `-selftest <routine> <player> <offset>` to play a video as the player (more in `DevTools.swift`).
+
+Known limits: one dancer at a time; crowded handheld class footage can still swap between
+similarly dressed people; hard cuts between dancers aren't detected.
+
 ## Toolchain (Python, conversion side)
 
 Fully self-contained via [`uv`](https://docs.astral.sh/uv/) — pinned to Python 3.11, project-local
@@ -29,7 +82,8 @@ make lint      # ruff
   weighted NMS, ROI affine, landmark un-projection, GPU letterbox/crop) and `PosePipeline`,
   the two-stage `MLModel` driver with detector-skip tracking.
 - **`ios/PoseMLApp`** — minimal SwiftUI camera app with a live skeleton overlay + latency HUD.
-- **`ios/PoseLabApp`** — the record/review harness. See [PoseLab](#poselab-recordreview-app).
+- **`ios/DanceApp`** — the dance game (above).
+- **`ios/PoseLabApp`** — the record/review harness (still on the BlazePose pipeline). See [PoseLab](#poselab-recordreview-app).
 
 ```bash
 make fixtures  # regenerate numpy-reference JSON fixtures for the Swift parity tests

@@ -3,6 +3,9 @@
 How a camera frame becomes 33 pose landmarks, end to end. [`PLAN.md`](./PLAN.md) is the
 *plan* (phases, decisions, rationale); this is the *description* of what exists today.
 
+> This describes the original **BlazePose** pipeline, still used by PoseMLApp and PoseLabApp. The
+> dance game uses the more accurate RTMPose-based `DancerTracker`: see the README.
+
 There are really two pipelines:
 
 - **Offline (Python)** — turns Google's BlazePose `.tflite` files into `.mlpackage` Core ML

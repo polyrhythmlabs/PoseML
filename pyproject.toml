@@ -22,6 +22,11 @@ dependencies = [
 reference = [
     "ai-edge-litert>=1.0",
 ]
+# RTMPose ONNX -> Core ML conversion (poseml.convert.rtmpose_to_coreml).
+rtmpose = [
+    "onnx>=1.16",
+    "onnx2torch>=1.5",
+]
 # Model inspection / debugging.
 inspect = [
     "netron>=7.0",
@@ -34,7 +39,7 @@ dev = [
 
 [tool.uv]
 # Install all groups by default for `uv sync` during development.
-default-groups = ["reference", "inspect", "dev"]
+default-groups = ["reference", "rtmpose", "inspect", "dev"]
 
 [tool.ruff]
 line-length = 100

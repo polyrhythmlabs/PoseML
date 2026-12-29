@@ -4,7 +4,7 @@
 UV := uv
 RUN := $(UV) run
 
-.PHONY: help setup models inspect lint test clean coreml coreml-verify pose \
+.PHONY: help rtmpose setup models inspect lint test clean coreml coreml-verify pose \
 	fixtures ios-test ios-gen ios-build lab-build
 
 # The two models we ship first: full-frame detector + balanced landmark variant.
@@ -53,6 +53,10 @@ coreml:
 		$(RUN) --group reference python -m poseml.convert.to_coreml \
 			--model models/tflite/$$m.tflite || exit 1; \
 	done
+
+# RTMPose-m (the dancer pipeline's model): official ONNX -> models/coreml/rtmpose_m.mlpackage.
+rtmpose:
+	$(RUN) python -m poseml.convert.rtmpose_to_coreml --size m
 
 # Core ML vs tflite parity. fp16 = shipping-model precision budget; fp32 = strict conversion fidelity.
 coreml-verify:

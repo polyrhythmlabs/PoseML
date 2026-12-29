@@ -220,6 +220,7 @@ __marimo__/
 # --- PoseML project artifacts ---
 # Model binaries are large; reproduced via `make models` / download scripts, not committed.
 models/tflite/*.tflite
+models/rtmpose/*.onnx
 models/pytorch/*.pt
 models/pytorch/*.pth
 models/coreml/*.mlpackage
@@ -234,6 +235,11 @@ scratch/
 # (`make ios-gen`) from ios/project.yml — the yml is the source of truth.
 ios/PoseML.xcodeproj/
 ios/PoseMLApp/Info.plist
+ios/DanceApp/Info.plist
 ios/PoseMLKit/.build/
 xcuserdata/
 DerivedData/
+
+# Personal sample videos bundled into local DanceApp builds.
+ios/DanceApp/Samples/*
+!ios/DanceApp/Samples/.gitkeep

@@ -79,7 +79,54 @@ targets:
         COREML_CODEGEN_LANGUAGE: None
         GENERATE_INFOPLIST_FILE: NO
 
+  # The dance game: any choreography video -> a scored routine.
+  DanceApp:
+    type: application
+    platform: iOS
+    sources:
+      - path: DanceApp/Sources
+      # Optional, git-ignored: *.mp4 here become routines on first launch.
+      - path: DanceApp/Samples
+        type: folder
+        buildPhase: resources
+        optional: true
+      - path: ../models/coreml/rtmpose_m.mlpackage      # `make rtmpose`
+        buildPhase: sources
+      - path: ../models/coreml/pose_detection.mlpackage # acquisition fallback; `make coreml`
+        buildPhase: sources
+    dependencies:
+      - package: PoseMLKit
+    info:
+      path: DanceApp/Info.plist
+      properties:
+        CFBundleDisplayName: Dance Match
+        NSCameraUsageDescription: Your front camera follows and records your moves so they can be scored and replayed. Video stays on this phone unless you share it.
+        UIUserInterfaceStyle: Dark
+        UILaunchScreen: {}
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
+        UIRequiredDeviceCapabilities: [arm64]
+        UIFileSharingEnabled: true
+        LSSupportsOpeningDocumentsInPlace: true
+        CADisableMinimumFrameDurationOnPhone: true
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: dev.poseml.dance
+        SWIFT_VERSION: "5.0"
+        TARGETED_DEVICE_FAMILY: "1"
+        CODE_SIGN_STYLE: Automatic
+        COREML_CODEGEN_LANGUAGE: None
+        GENERATE_INFOPLIST_FILE: NO
+
 schemes:
+  DanceApp:
+    build:
+      targets:
+        DanceApp: all
+    run:
+      config: Release
   PoseMLApp:
     build:
       targets:

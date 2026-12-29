@@ -9,6 +9,8 @@ let package = Package(
     ],
     targets: [
         .target(name: "PoseMLKit"),
+        // macOS-only dev tool: accuracy / latency / video benchmarks over the shipping code.
+        .executableTarget(name: "posebench", dependencies: ["PoseMLKit"]),
         .testTarget(
             name: "PoseMLKitTests",
             dependencies: ["PoseMLKit"],

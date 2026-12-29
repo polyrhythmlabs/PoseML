@@ -10,8 +10,9 @@ import Foundation
 
 public final class PixelBufferWarp {
     private let context: CIContext
-    private var pools: [Int: CVPixelBufferPool] = [:]
-    private var blackBackgrounds: [Int: CIImage] = [:]
+    private struct Size: Hashable { var w: Int, h: Int }
+    private var pools: [Size: CVPixelBufferPool] = [:]
+    private var blackBackgrounds: [Size: CIImage] = [:]
 
     public init() {
         // NSNull working/output spaces = no color matching; the buffer bytes we render
@@ -46,22 +47,27 @@ public final class PixelBufferWarp {
     /// src->dst inverse with a vertical flip on each side. Out-of-source pixels land on
     /// black (MediaPipe's constant border).
     private func warp(_ src: CVPixelBuffer, dstToSrc: Affine2D, outSize: Int) -> CVPixelBuffer? {
+        warp(src, dstToSrc: dstToSrc, width: outSize, height: outSize)
+    }
+
+    func warp(_ src: CVPixelBuffer, dstToSrc: Affine2D, width: Int, height: Int) -> CVPixelBuffer? {
+        let size = Size(w: width, h: height)
         let srcH = Double(CVPixelBufferGetHeight(src))
         let image = CIImage(cvPixelBuffer: src)
         let srcToDst = compose(
-            flip(Double(outSize)), compose(dstToSrc.inverted, flip(srcH)))
-        let outRect = CGRect(x: 0, y: 0, width: outSize, height: outSize)
+            flip(Double(height)), compose(dstToSrc.inverted, flip(srcH)))
+        let outRect = CGRect(x: 0, y: 0, width: width, height: height)
         let result = image
             .transformed(by: srcToDst.cgTransform)
-            .composited(over: blackBackground(outSize, outRect))
+            .composited(over: blackBackground(size, outRect))
             .cropped(to: outRect)
 
-        guard let out = makeBuffer(size: outSize) else { return nil }
+        guard let out = makeBuffer(size: size) else { return nil }
         context.render(result, to: out, bounds: outRect, colorSpace: nil)
         return out
     }
 
-    private func blackBackground(_ outSize: Int, _ outRect: CGRect) -> CIImage {
+    private func blackBackground(_ outSize: Size, _ outRect: CGRect) -> CIImage {
         if let cached = blackBackgrounds[outSize] { return cached }
         let bg = CIImage(color: .black).cropped(to: outRect)
         blackBackgrounds[outSize] = bg
@@ -84,12 +90,12 @@ public final class PixelBufferWarp {
             f: lhs.d * rhs.c + lhs.e * rhs.f + lhs.f)
     }
 
-    private func makeBuffer(size: Int) -> CVPixelBuffer? {
+    private func makeBuffer(size: Size) -> CVPixelBuffer? {
         if pools[size] == nil {
             let attrs: [CFString: Any] = [
                 kCVPixelBufferPixelFormatTypeKey: kCVPixelFormatType_32BGRA,
-                kCVPixelBufferWidthKey: size,
-                kCVPixelBufferHeightKey: size,
+                kCVPixelBufferWidthKey: size.w,
+                kCVPixelBufferHeightKey: size.h,
                 kCVPixelBufferIOSurfacePropertiesKey: [:] as CFDictionary,
                 kCVPixelBufferMetalCompatibilityKey: true,
             ]
