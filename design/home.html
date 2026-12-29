@@ -88,12 +88,12 @@ function countdown(c,el,now){if(liveOn!==el)return;const a=(now-liveAt)/1000,d=c
 
 // The logo: a pink copy and a blue copy slide together once and become one. Then it stays still.
 let openAt=null;
-function drawHome(now){const [c,k]=prep(document.querySelector('#home canvas.v'));openAt??=now;const a=(now-openAt)/1000,f=calm?1:clamp((a-.35)/.8),apart=Math.pow(1-f,3)*16,solid=calm?1:clamp((a-1)/.25);
+function drawHome(now){const [c,k]=prep(document.querySelector('#home canvas.v'));openAt??=now;const a=(now-openAt)/1000,f=calm?1:clamp((a-.35)/.8),apart=Math.pow(1-f,3)*9,solid=calm?1:clamp((a-1)/.25);
  c.fillStyle='#1b0d3a';c.fillRect(0,0,W,H);let g=c.createRadialGradient(195,300,20,195,300,330);g.addColorStop(0,'#3d2375');g.addColorStop(1,'#1b0d3a');c.fillStyle=g;c.fillRect(0,0,W,660);
  // four lights sweep slowly at their own pace, crossing behind the name
  c.save();c.globalCompositeOperation='screen';[[14,PINK,.38,.42,0,95,130],[376,BLUE,.38,.36,2.1,295,130],[120,BLUE,.17,.27,4,150,150],[270,PINK,.17,.31,1.2,240,150]].forEach(([x,q,al,sp,ph,mid,sweep])=>{const t=calm?0:now/1000,tx=mid+sweep*Math.sin(t*sp+ph),b=al*(1+.18*Math.sin(t*sp*1.7+ph));g=c.createLinearGradient(x,0,tx,640);g.addColorStop(0,`rgba(${q},${b})`);g.addColorStop(1,`rgba(${q},0)`);c.fillStyle=g;c.beginPath();c.moveTo(x-5,-6);c.lineTo(x+5,-6);c.lineTo(tx+88,660);c.lineTo(tx-88,660);c.fill()});c.restore();
- const rows=['Adjust','Dance'].map(w=>{c.font=F.replace('$',100);const px=100*350/c.measureText(w).width;return{w,px,cap:px*.72}});let y=318-(rows[0].cap+rows[1].cap+22)/2;
- for(const q of rows){y+=q.cap;if(solid<1){text(c,q.w,20-apart,y,q.px,`rgb(${PINK})`);c.save();c.globalCompositeOperation='screen';text(c,q.w,20+apart,y,q.px,`rgb(${BLUE})`);c.restore()}c.save();c.globalAlpha=solid;text(c,q.w,20,y,q.px,'#fff0cf');c.restore();y+=22}}
+ const rows=['Adjust','Dance'].map(w=>{const px=68;return{w,px,cap:px*.72}});let y=680-rows[0].cap-rows[1].cap-12;
+ for(const q of rows){y+=q.cap;if(solid<1){text(c,q.w,20-apart,y,q.px,`rgb(${PINK})`);c.save();c.globalCompositeOperation='screen';text(c,q.w,20+apart,y,q.px,`rgb(${BLUE})`);c.restore()}c.save();c.globalAlpha=solid;text(c,q.w,20,y,q.px,'#fff0cf');c.restore();y+=12}}
 
 // first launch, learning, ready
 let st='learn',stAt=0,seen=0,seenAt=0;

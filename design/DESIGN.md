@@ -33,7 +33,7 @@ Choose a video from Photos, dance it live or score a video of yourself, results,
 
 Working reference: `home.html`.
 
-- **Home:** the logo, "Adjust Dance" (a pun on Just Dance), at full width. A pink copy and a blue copy slide together horizontally once on opening and become cream, then stay still. No caption for now. One button: "Choose a video", straight to Photos. Behind it, four soft pink and blue lights sweep slowly at different speeds.
+- **Home:** the logo, "Adjust Dance" (a pun on Just Dance), on two lines at 68 pt, bottom left above the button. The lights have the rest of the screen. A pink copy and a blue copy slide together horizontally once on opening and become cream, then stay still. No caption for now. One button: "Choose a video", straight to Photos. Behind it, four soft pink and blue lights sweep slowly at different speeds.
 - **Learning:** the skeleton tracks the video while each pose found drops into a row and the count climbs.
 - **Ready to dance:** the routine is split automatically into Full routine, First half, Second half and Big finish (last 12 moves), cut on eight-counts of its moves. Tap or swipe to preview a part, then "Dance it live" or "Score a video".
 
