@@ -6,7 +6,7 @@
 //   -routine <video>                    import and open its screen
 //   -gallery                            open the effects gallery on the first routine
 //     -auto | -tune                     ... scoring by itself, or with the sliders open
-//     -stills <t/rating/age/streak/score[/me][/skeleton],...>   ... holding each moment for 2 s
+//     -stills <t/rating/age/streak/score[/me][/skeleton][/flip],...>   ... holding each moment for 2 s
 //   -dance [player]                     play the first routine, with its own video (or another) as the player
 //   -cleanup <clips...>                 delete the test routines and the named clips
 //   -play                               with the above: play the comparison and log its sync
@@ -48,7 +48,6 @@ enum DevTools {
         if let i = args.firstIndex(of: "-submit"), args.count > i + 2 { await submit(library, args[i + 1], args[i + 2]) }
         if let i = args.firstIndex(of: "-routine"), args.count > i + 1,
             let r = await library.add(video: .documentsDirectory.appending(path: args[i + 1]), title: "Self test") {
-            library.record(score: 7421, for: r.id)
             present(NavigationStack { RoutineView(id: r.id) }.environment(library).preferredColorScheme(.dark).tint(Theme.right))
             say("routine open")
         }

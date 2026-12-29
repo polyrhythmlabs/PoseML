@@ -14,6 +14,7 @@ struct GameView: View {
     @State private var effects = StageEffects()
     @State private var main = StageSide.choreo
     @State private var speed: Float = 1
+    @State private var flip = false
     @State private var failure: String?
     var onFinish: ((GameEngine) -> Void)?
 
@@ -23,9 +24,9 @@ struct GameView: View {
             if let engine {
                 if engine.phase == .finished, let attempt = engine.attempt {
                     ResultsView(attempt: attempt, routine: routine, choreo: engine.choreo,
-                                routineVideo: library.videoURL(routine), again: restart) { dismiss() }
+                                routineVideo: library.videoURL(routine), flipped: flip, again: restart) { dismiss() }
                 } else {
-                    StageView(engine: engine, effects: effects, skeleton: skeleton, main: $main)
+                    StageView(engine: engine, effects: effects, skeleton: skeleton, flip: flip, main: $main)
                         .id(ObjectIdentifier(engine))
                     controls(engine)
                     overlay(engine)
@@ -52,7 +53,6 @@ struct GameView: View {
         }
         .onChange(of: engine?.phase) { _, p in
             guard p == .finished, let engine else { return }
-            library.record(score: engine.card.score, for: routine.id)
             onFinish?(engine)
         }
     }
@@ -84,7 +84,11 @@ struct GameView: View {
         if engine.isPaused {
             StageCard {
                 Text("Paused").font(Theme.display(48))
-                Toggle("Skeleton", isOn: $skeleton).tint(Theme.right).frame(width: 220)
+                Group {
+                    Toggle("Skeleton", isOn: $skeleton)
+                    Toggle("Flip the video", isOn: $flip)
+                }
+                .tint(Theme.right).frame(width: 220)
                 Button("Keep dancing") { engine.resume() }.buttonStyle(StageButton(main: true))
                 Button("Start again") { restart() }.buttonStyle(StageButton())
                 Button("Leave") { dismiss() }.buttonStyle(StageButton())
@@ -106,6 +110,7 @@ struct GameView: View {
                                 .accessibilityLabel("\(Int(v * 100)) percent speed").accessibilityAddTraits(speed == v ? .isSelected : [])
                         }
                     }
+                    Toggle("Flip the video", isOn: $flip).tint(Theme.right).frame(width: 220)
                     Button("Start now") { engine.skipFraming() }.buttonStyle(StageButton(main: true))
                     Button("Leave") { dismiss() }.buttonStyle(StageButton())
                 }

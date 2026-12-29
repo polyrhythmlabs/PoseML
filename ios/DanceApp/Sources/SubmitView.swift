@@ -59,7 +59,6 @@ struct SubmitView: View {
                 shown = Date()
                 Task { @MainActor in progress = max(progress, p); if let live { pose = live } }
             }
-            if attempt.recognised { library.record(score: attempt.card.score, for: routine.id) }
             step = .done(attempt, choreo)
             onFinish?(attempt)
         } catch is CancellationError {

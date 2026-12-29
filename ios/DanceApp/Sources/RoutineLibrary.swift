@@ -12,9 +12,8 @@ struct Routine: Codable, Identifiable, Hashable {
     var duration: Double
     var bpm: Double
     var moveCount: Int
-    var bestScore: Int = 0
 
-    static func == (a: Routine, b: Routine) -> Bool { a.id == b.id && a.bestScore == b.bestScore && a.moveCount == b.moveCount && a.duration == b.duration }
+    static func == (a: Routine, b: Routine) -> Bool { a.id == b.id && a.moveCount == b.moveCount && a.duration == b.duration }
     func hash(into h: inout Hasher) { h.combine(id) }
 }
 
@@ -56,12 +55,6 @@ final class RoutineLibrary {
         try? JSONEncoder().encode(r).write(to: folder(r).appending(path: "info.json"), options: .atomic)
     }
 
-    func record(score: Int, for id: UUID) {
-        guard let i = routines.firstIndex(where: { $0.id == id }), score > routines[i].bestScore else { return }
-        routines[i].bestScore = score
-        save(routines[i])
-    }
-
     func delete(_ r: Routine) {
         try? FileManager.default.removeItem(at: folder(r))
         routines.removeAll { $0.id == r.id }
@@ -98,7 +91,6 @@ final class RoutineLibrary {
         defer { job = nil }
         do {
             var r = old
-            r.bestScore = 0   // it's a different dance now
             try await learn(&r, dancer: dancer)
             if let i = routines.firstIndex(where: { $0.id == r.id }) { routines[i] = r }
         } catch { self.error = error.localizedDescription }

@@ -96,10 +96,10 @@ struct Pictogram {
         self.parts = parts
     }
 
-    func draw(_ ctx: GraphicsContext, feet: CGPoint, height: CGFloat, color: Color) {
+    func draw(_ ctx: GraphicsContext, feet: CGPoint, height: CGFloat, color: Color, flip: Bool = false) {
         var c = ctx
         c.translateBy(x: feet.x, y: feet.y)
-        c.scaleBy(x: height / Self.height, y: height / Self.height)
+        c.scaleBy(x: (flip ? -1 : 1) * height / Self.height, y: height / Self.height)
         for p in parts { c.fill(p, with: .color(color)) }
     }
 }

@@ -29,7 +29,6 @@ struct RoutineView: View {
                 if r.bpm > 0 { Text("\(Int(r.bpm.rounded())) BPM") }
             }
             .font(.subheadline).foregroundStyle(.secondary)
-            if r.bestScore > 0 { Label("Best score \(r.bestScore)", systemImage: "star.fill").foregroundStyle(Theme.gold).font(.headline) }
 
             if let job = library.job { AnalyzingCard(job: job) }
             VStack(spacing: 10) {

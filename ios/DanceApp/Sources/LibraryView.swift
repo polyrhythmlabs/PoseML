@@ -6,7 +6,6 @@ struct LibraryView: View {
     @State private var fetching = false
     @State private var origin: VideoOrigin?
     @State private var choosing: PickedVideo?
-    @State private var gallery: Routine?
 
     var body: some View {
         @Bindable var library = library
@@ -32,8 +31,6 @@ struct LibraryView: View {
             .navigationTitle("Routines")
             .navigationDestination(for: UUID.self) { RoutineView(id: $0) }
             .toolbar {
-                Button("Effects gallery", systemImage: "wand.and.stars") { gallery = library.routines.first }
-                    .disabled(library.routines.isEmpty || library.job != nil)
                 Menu("Add video", systemImage: "plus") {
                     Button("From Photos", systemImage: "photo.on.rectangle") { origin = .photos }
                     Button("From Files", systemImage: "folder") { origin = .files }
@@ -53,7 +50,6 @@ struct LibraryView: View {
             }, cancel: { choosing = nil; video.discard() })
             .preferredColorScheme(.dark).tint(Theme.right)
         }
-        .fullScreenCover(item: $gallery) { EffectsGallery(routine: $0) }
         .alert("Something went wrong", isPresented: .init(
             get: { library.error != nil }, set: { if !$0 { library.error = nil } })
         ) { Button("OK", role: .cancel) {} } message: { Text(library.error ?? "") }
@@ -84,10 +80,6 @@ private struct RoutineCard: View {
             HStack(spacing: 6) {
                 Text("\(routine.moveCount) moves")
                 if routine.bpm > 0 { Text("\(Int(routine.bpm.rounded())) BPM") }
-                Spacer()
-                if routine.bestScore > 0 {
-                    Label("\(routine.bestScore)", systemImage: "star.fill").foregroundStyle(Theme.gold)
-                }
             }
             .font(.caption).foregroundStyle(.secondary)
         }

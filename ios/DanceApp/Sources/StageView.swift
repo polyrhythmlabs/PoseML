@@ -46,6 +46,8 @@ private struct ViewMap {
 struct StageView: View {
     let engine: GameEngine, effects: StageEffects
     let skeleton: Bool
+    /// Show the routine video left-right reversed, with everything drawn from it.
+    var flip = false
     @Binding var main: StageSide
     @Environment(\.accessibilityReduceMotion) private var calm
     @State private var swapped = Date.distantPast
@@ -136,7 +138,7 @@ struct StageView: View {
     private func map(_ side: StageSide, _ now: Double, _ size: CGSize, _ top: CGFloat, _ bottom: CGFloat) -> ViewMap {
         if side == .choreo {
             let r = engine.camera.videoRect(at: now, stage: size, top: top, bottom: bottom)
-            return ViewMap(rect: r, k: r.width / engine.choreo.track.width, mirror: false, width: size.width)
+            return ViewMap(rect: r, k: r.width / engine.choreo.track.width, mirror: flip, width: size.width)
         }
         let r = engine.liveCamera.videoRect(stage: size, top: top, bottom: bottom)
         return ViewMap(rect: r, k: r.width / engine.liveCamera.video.width, mirror: engine.source?.isCamera ?? false, width: size.width)
@@ -150,7 +152,7 @@ struct StageView: View {
         ZStack {
             Theme.ink
             Group {
-                if side == .choreo { VideoLayer(player: engine.player) }
+                if side == .choreo { VideoLayer(player: engine.player).scaleEffect(x: flip ? -1 : 1) }
                 else if let camera = engine.source as? CameraSource { CameraLayer(source: camera).id(ObjectIdentifier(camera)) }
                 else if let image = engine.playerImage { Image(decorative: image, scale: 1).resizable() }
             }
@@ -312,7 +314,7 @@ struct StageView: View {
             guard x > -50 * u, x < w + 60 * u, let figure = m.figures[v.id] else { continue }
             let near = clamp(1 - abs(d) / 0.35)
             let color = d < -0.18 ? Theme.past : v.isGold ? Theme.gold : near > 0.05 ? .white : Theme.upcoming
-            figure.draw(ctx, feet: CGPoint(x: x, y: l.laneY + l.lane - 17 * u), height: (86 + 10 * near) * u, color: color)
+            figure.draw(ctx, feet: CGPoint(x: x, y: l.laneY + l.lane - 17 * u), height: (86 + 10 * near) * u, color: color, flip: flip)
         }
         let lit = m.hit > 0 ? effects.hit.map { $0.gold ? Theme.gold : $0.rating.color } : nil
         ctx.stroke(Path(roundedRect: CGRect(x: ring - 46 * u, y: l.laneY + 8 * u, width: 92 * u, height: l.lane - 18 * u), cornerRadius: 18 * u),

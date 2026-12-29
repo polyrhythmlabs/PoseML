@@ -19,6 +19,7 @@ struct EffectsGallery: View {
     @State private var bare = false
     @State private var tuning = false
     @State private var auto = false
+    @State private var flip = false
     @State private var camera = true
     @State private var speed: Float = 1
 
@@ -32,7 +33,7 @@ struct EffectsGallery: View {
         ZStack {
             Theme.ink.ignoresSafeArea()
             if let engine {
-                StageView(engine: engine, effects: effects, skeleton: skeleton, main: $main).id(ObjectIdentifier(engine))
+                StageView(engine: engine, effects: effects, skeleton: skeleton, flip: flip, main: $main).id(ObjectIdentifier(engine))
                 // Clear of the sliders, so effects can be fired while they're adjusted.
                 panel(engine).stageControls().offset(y: tuning ? -96 : 0).animation(.snappy, value: tuning)
                 if engine.phase == .loading { StageCard { ProgressView("Warming up").controlSize(.large) } }
@@ -48,7 +49,7 @@ struct EffectsGallery: View {
         .font(Theme.body(16)).foregroundStyle(Theme.cream)
         .statusBarHidden().persistentSystemOverlays(.hidden)
         .sheet(isPresented: $tuning) {
-            TuningSheet(skeleton: $skeleton, showTiming: $showTiming, auto: $auto, camera: $camera, speed: $speed, hasCamera: Self.hasCamera)
+            TuningSheet(skeleton: $skeleton, flip: $flip, showTiming: $showTiming, auto: $auto, camera: $camera, speed: $speed, hasCamera: Self.hasCamera)
         }
         .onAppear { UIApplication.shared.isIdleTimerDisabled = true; if engine == nil { open(); launchOptions() } }
         .onDisappear { UIApplication.shared.isIdleTimerDisabled = false; engine?.stop() }
@@ -148,7 +149,7 @@ struct EffectsGallery: View {
         Task {
             while engine.phase == .loading { try? await Task.sleep(for: .milliseconds(50)) }
             for (n, still) in list.split(separator: ",").enumerated() {
-                let f = still.split(separator: "/").map(String.init)   // time/rating/age/streak/score[/me][/skeleton]
+                let f = still.split(separator: "/").map(String.init)   // time/rating/age/streak/score[/me][/skeleton][/flip]
                 guard f.count >= 5, let t = Double(f[0]), let age = Double(f[2]), let streak = Int(f[3]), let score = Double(f[4]) else { continue }
                 await engine.seek(to: t)
                 // Wait for a pose from here, not one still on its way from before the jump.
@@ -157,6 +158,7 @@ struct EffectsGallery: View {
                 while engine.live == nil { try? await Task.sleep(for: .milliseconds(50)) }
                 main = f.contains("me") ? .me : .choreo
                 skeleton = f.contains("skeleton")
+                flip = f.contains("flip")
                 (combo, points) = (streak - 1, score / 10_000 * engine.choreo.moves.reduce(0) { $0 + ($1.isGold ? 2.0 : 1) })
                 effects.heldAge = age
                 fire(Rating.allCases.first { $0.label.lowercased() == f[1] } ?? .perfect, gold: f[1] == "gold")
@@ -172,6 +174,7 @@ struct EffectsGallery: View {
 
 private struct TuningSheet: View {
     @Binding var skeleton: Bool
+    @Binding var flip: Bool
     @Binding var showTiming: Bool
     @Binding var auto: Bool
     @Binding var camera: Bool
@@ -197,6 +200,7 @@ private struct TuningSheet: View {
                 Group {
                     Toggle("Score by itself", isOn: $auto)
                     Toggle("Skeleton", isOn: $skeleton)
+                    Toggle("Flip the video", isOn: $flip)
                     Toggle("Tracking speed", isOn: $showTiming)
                     if hasCamera { Toggle("Me is the camera", isOn: $camera) }
                 }

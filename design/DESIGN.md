@@ -25,6 +25,7 @@ Choose a video from Photos, dance it live or score a video of yourself, results,
 - **Ribbons:** an effect, not a score. Fade in and out around gold moves, and flash at every tenth hit in a row. No dots on the hands.
 - **Pose timeline:** always at the bottom, built from the routine's real key poses.
 - **Skeleton:** a toggle, off by default.
+- **Flip the video:** a switch on the start and pause cards, off by default and not remembered. It reverses the choreo and everything drawn from it (skeleton, ribbons, pose timeline). Scoring works out for itself whether you mirror the dancer, so it needs no setting.
 - **Views:** tap the small video to swap. Labels are "Choreo" and "Me". Choreo leads live; Me leads in replay.
 - **Type:** Big Shoulders Display 900 for score, ratings and labels.
 - **Reduced motion:** no moving beams, beat pulse or word scaling.
@@ -60,13 +61,23 @@ Working reference: `home.html`.
 
 The mockups are the reference for look and timing; read them before writing each screen. The app is `ios/DanceApp` (SwiftUI) on `ios/PoseMLKit`. Scoring stays as it is. `dancer3d.js`, `directions.html` and `stage-video.html` are earlier explorations, not to be built.
 
-1. **Gameplay** (`balanced.html` → `GameView.swift`, theme in `DanceApp.swift`). Riskiest: effects over live video without slowing tracking. Include an effects gallery that fires any rating, combo or gold move without dancing. Bundle Big Shoulders Display and Figtree.
+1. **Built 2026-12-29, not yet danced live.** **Gameplay** (`balanced.html` → `GameView.swift`, theme in `DanceApp.swift`). Riskiest: effects over live video without slowing tracking. Include an effects gallery that fires any rating, combo or gold move without dancing. Bundle Big Shoulders Display and Figtree.
 2. **Results and replay** (`results.html` → `ResultsView.swift`). `Comparison` already keeps both videos and pose tracks in sync. Replay is its own screen. Remove the ShareLink. With nothing saved, the headline is the best streak, not "New best".
 3. **Home, learning and ready** (`home.html`, replacing `LibraryView.swift` and `RoutineView.swift`). Photos only. Rename the app to Adjust Dance.
 
-Also needed:
+Build steps 2 and 3 next, together with:
 - Playing and scoring one part of a routine.
 - Showing moves while learning: they are only segmented after the whole video is analysed, so this needs a small pipeline change.
-- Restyling the dancer picker for group videos, and a "step back so I can see you" check before a live dance.
-- Live mode has not been tested with a real person yet.
-- Mocked in the pages, needs real logic: "Your timing is on" and the three best and weakest moments.
+- Restyling the dancer picker for group videos.
+- Real logic for what the pages mock: "Your timing is on" and the three best and weakest moments.
+- No saving. Best scores are gone. The Routines list still keeps routines on disk; remove that when Home replaces it.
+
+Waiting on a person with a phone: a live dance (framing check, follow camera, ribbons, tracking speed, "camera to pose"), and the tuned values from the effects gallery, which become the defaults in `Look.swift`.
+
+### Notes from step 1
+
+- `StageView` draws the game, `StageEffects` holds the streak and rating state, `Look` holds the tunable strengths. `StageButton`, `StageCard` and `StageIconButton` in `GameView.swift` are the button and card styles to reuse.
+- State read only inside a `Canvas` closure doesn't trigger a redraw. Read it in the view body and pass it in.
+- The effects gallery is hidden from the app: `scripts/deploy-dance.sh -- -gallery`. `DevTools.swift` also has `-stills` (hold exact moments for screenshots) and `-dance` (play the first routine with its own video as the player).
+- `ResultsView` already takes `flipped`, so both dancers match what was on screen during the game. Replay must too.
+- In the simulator there is no camera, and if the Mac's lid is closed AVPlayer stays at 0 because the audio clock isn't running.

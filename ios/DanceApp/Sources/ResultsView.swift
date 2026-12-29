@@ -13,11 +13,11 @@ struct ResultsView: View {
     private var card: ScoreCard { attempt.card }
 
     init(attempt: Attempt, routine: Routine, choreo: Choreography, routineVideo: URL,
-         again: (() -> Void)?, done: @escaping () -> Void) {
+         flipped: Bool = false, again: (() -> Void)?, done: @escaping () -> Void) {
         (self.attempt, self.routine, self.choreo, self.again, self.done) = (attempt, routine, choreo, again, done)
         _comparison = State(initialValue: attempt.footage.map {
             Comparison(routine: routineVideo, player: $0.video, playerTrack: $0.track, choreo: choreo,
-                       offset: attempt.offset, mirrored: attempt.mirrored)
+                       offset: attempt.offset, mirrored: attempt.mirrored, flipped: flipped)
         })
     }
 
@@ -120,7 +120,8 @@ final class Comparison {
     @ObservationIgnored private var ticker: Any?
     @ObservationIgnored private var starting: Task<Void, Never>?
 
-    init(routine: URL, player: URL, playerTrack: PoseTrack, choreo: Choreography, offset: Double, mirrored: Bool) {
+    init(routine: URL, player: URL, playerTrack: PoseTrack, choreo: Choreography, offset: Double, mirrored: Bool,
+         flipped: Bool = false) {
         func make(_ url: URL) -> AVPlayer {
             let item = AVPlayerItem(url: url)
             item.audioTimePitchAlgorithm = .timeDomain
@@ -129,8 +130,8 @@ final class Comparison {
             p.actionAtItemEnd = .pause
             return p
         }
-        coach = Side(player: make(routine), track: choreo.track, camera: FollowCam(track: choreo.track), flip: false)
-        you = Side(player: make(player), track: playerTrack, camera: FollowCam(track: playerTrack), flip: mirrored)
+        coach = Side(player: make(routine), track: choreo.track, camera: FollowCam(track: choreo.track), flip: flipped)
+        you = Side(player: make(player), track: playerTrack, camera: FollowCam(track: playerTrack), flip: mirrored != flipped)
         you.player.isMuted = true
         self.offset = offset
         moves = choreo.moves
