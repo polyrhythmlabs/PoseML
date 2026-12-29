@@ -34,25 +34,65 @@ struct FollowCam {
         centers = zip(xs, ys).map { CGPoint(x: $0, y: $1) }
     }
 
-    /// Where to draw the whole video, in stage coordinates.
-    func videoRect(at t: Double, stage: CGSize) -> CGRect {
-        let fit = min(stage.width / video.width, stage.height / video.height)
-        guard !times.isEmpty, bodyHeight > 0 else {
-            let s = CGSize(width: video.width * fit, height: video.height * fit)
-            return CGRect(x: (stage.width - s.width) / 2, y: (stage.height - s.height) / 2, width: s.width, height: s.height)
-        }
-        // Dancer about half the stage tall, but never so wide their arms leave the screen.
-        let wanted = min(stage.height * 0.52 / bodyHeight, stage.width * 0.95 / (bodyHeight * 1.0))
-        let k = min(max(wanted, fit), fit * 4)
+    /// Tallest the dancer usually is, in video pixels. 0 if nobody was found.
+    var body: CGFloat { bodyHeight }
+
+    /// Where to draw the whole video, in stage coordinates. `top` and `bottom` are bands to
+    /// keep the dancer clear of.
+    func videoRect(at t: Double, stage: CGSize, top: CGFloat = 0, bottom: CGFloat = 0) -> CGRect {
+        guard !times.isEmpty else { return Self.frame(video: video, center: nil, body: 0, stage: stage, top: top, bottom: bottom) }
         var lo = 0, hi = times.count
         while lo < hi { let m = (lo + hi) / 2; if times[m] <= t { lo = m + 1 } else { hi = m } }
         let i = min(max(lo - 1, 0), times.count - 1), j = min(i + 1, times.count - 1)
         let u = times[j] > times[i] ? min(max((t - times[i]) / (times[j] - times[i]), 0), 1) : 0
         let c = CGPoint(x: centers[i].x + (centers[j].x - centers[i].x) * u, y: centers[i].y + (centers[j].y - centers[i].y) * u)
+        return Self.frame(video: video, center: c, body: bodyHeight, stage: stage, top: top, bottom: bottom)
+    }
+
+    /// The framing rule: fill the stage, dancer about half its height, never so wide their
+    /// arms leave the screen.
+    static func frame(video: CGSize, center: CGPoint?, body: CGFloat, stage: CGSize, top: CGFloat, bottom: CGFloat) -> CGRect {
+        let fit = min(stage.width / video.width, stage.height / video.height)
+        let cover = max(stage.width / video.width, stage.height / video.height)
+        let room = max(stage.height - top - bottom, 1)
+        let k = body > 0 ? max(cover, min(room * 0.52 / body, stage.width * 0.95 / body, fit * 4)) : cover
+        let c = center ?? CGPoint(x: video.width / 2, y: video.height / 2)
         let w = video.width * k, h = video.height * k
-        func origin(_ center: CGFloat, _ size: CGFloat, _ stage: CGFloat, _ anchor: CGFloat) -> CGFloat {
-            size <= stage ? (stage - size) * anchor : min(max(stage * anchor - center * k, stage - size), 0)
+        return CGRect(x: min(max(stage.width / 2 - c.x * k, stage.width - w), 0),
+                      y: min(max(top + room * 0.45 - c.y * k, stage.height - h), 0), width: w, height: h)
+    }
+}
+
+/// The same framing for the live player, using only what has already been seen.
+struct LiveFollowCam {
+    private(set) var video = CGSize(width: 720, height: 1280)
+    private var hip: CGPoint?, center: CGPoint?, body: CGFloat = 0, last = 0.0
+
+    mutating func observe(_ p: [SIMD2<Float>], _ c: [Float], size: CGSize, at t: Double) {
+        if size != video { self = LiveFollowCam(); video = size }
+        guard c[Joint.hip.rawValue] > 0.3 else { return }
+        let now = CGPoint(x: CGFloat(p[Joint.hip.rawValue].x), y: CGFloat(p[Joint.hip.rawValue].y))
+        let dt = min(max(t - last, 0), 0.2)
+        last = t
+        // Two lags in a row: the frame drifts after the dancer and never twitches.
+        let a = 1 - exp(-dt / 0.3)
+        func ease(_ from: CGPoint?, _ to: CGPoint) -> CGPoint {
+            guard let from else { return to }
+            return CGPoint(x: from.x + (to.x - from.x) * a, y: from.y + (to.y - from.y) * a)
         }
-        return CGRect(x: origin(c.x, w, stage.width, 0.5), y: origin(c.y, h, stage.height, 0.42), width: w, height: h)
+        hip = ease(hip, now)
+        center = ease(center, hip!)
+        // Height only from a full body, and slow to shrink, so a crouch doesn't zoom in.
+        let whole = [Joint.head, .leftAnkle, .rightAnkle].allSatisfy { c[$0.rawValue] > 0.3 }
+        let ys = p.indices.filter { c[$0] > 0.3 }.map { p[$0].y }
+        if whole, let lo = ys.min(), let hi = ys.max() {
+            let h = CGFloat(hi - lo)
+            body = body == 0 ? h : body + (h - body) * (1 - exp(-dt / (h > body ? 0.5 : 8)))
+        }
+    }
+
+    var bodyHeight: CGFloat { body }
+    func videoRect(stage: CGSize, top: CGFloat = 0, bottom: CGFloat = 0) -> CGRect {
+        FollowCam.frame(video: video, center: center, body: body, stage: stage, top: top, bottom: bottom)
     }
 }

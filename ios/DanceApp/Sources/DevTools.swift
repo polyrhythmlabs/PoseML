@@ -4,6 +4,10 @@
 //   -submit <routine> <player>          import, then score the second video as a submission
 //   -pick <video>                       open the dancer picker
 //   -routine <video>                    import and open its screen
+//   -gallery                            open the effects gallery on the first routine
+//     -auto | -tune                     ... scoring by itself, or with the sliders open
+//     -stills <t/rating/age/streak/score[/me][/skeleton],...>   ... holding each moment for 2 s
+//   -dance [player]                     play the first routine, with its own video (or another) as the player
 //   -cleanup <clips...>                 delete the test routines and the named clips
 //   -play                               with the above: play the comparison and log its sync
 // Paths are relative to Documents. Results print to stdout (devicectl --console / simctl).
@@ -15,10 +19,21 @@ import SwiftUI
 
 enum DevTools {
     static let args = ProcessInfo.processInfo.arguments
-    static var isActive: Bool { ["-bench", "-selftest", "-submit", "-pick", "-routine"].contains(where: args.contains) }
+    static var isActive: Bool { ["-bench", "-selftest", "-submit", "-pick", "-routine", "-gallery", "-dance"].contains(where: args.contains) }
 
     @MainActor static func runIfRequested(library: RoutineLibrary) async {
         if args.contains("-bench") { await bench() }
+        if args.contains("-gallery") {
+            if library.routines.isEmpty { await library.importSamplesIfNeeded() }
+            guard let r = library.routines.first else { return say("gallery needs a routine") }
+            present(EffectsGallery(routine: r).environment(library).preferredColorScheme(.dark))
+            say("gallery open")
+        }
+        if args.contains("-dance"), let r = library.routines.first {
+            let player = value("-dance").flatMap { $0.hasSuffix(".mp4") ? URL.documentsDirectory.appending(path: $0) : nil }
+            present(GameView(routine: r, simulated: (player ?? library.videoURL(r), 0)) { report($0, moves: r.moveCount) }
+                .environment(library).preferredColorScheme(.dark))
+        }
         if args.contains("-cleanup") {
             let mine = library.routines.filter { $0.title == "Self test" }
             mine.forEach(library.delete)
@@ -42,6 +57,10 @@ enum DevTools {
                                      alwaysAsk: true, chosen: { say("picked \($0.map { "\($0)" } ?? "nobody")") }, cancel: {})
                 .preferredColorScheme(.dark).tint(Theme.right))
         }
+    }
+
+    static func value(_ flag: String) -> String? {
+        args.firstIndex(of: flag).flatMap { $0 + 1 < args.count ? args[$0 + 1] : nil }
     }
 
     static func say(_ s: String) { print("DANCE " + s); fflush(stdout) }
@@ -83,16 +102,20 @@ enum DevTools {
         }
         say(String(format: "selftest import %.1fs video in %.2fs, %d moves, %.0f bpm", r.duration, CACurrentMediaTime() - t, r.moveCount, r.bpm))
         let view = GameView(routine: r, simulated: (docs.appending(path: player), offset)) { engine in
-            let h = Rating.allCases.map { r in engine.card.results.filter { $0.rating == r }.count }
-            say("selftest score \(engine.card.score) stars \(engine.card.stars) scored \(engine.card.results.count)/\(r.moveCount) miss..perfect \(h) combo \(engine.card.bestCombo)")
-            say(String(format: "selftest pose %.1f ms, %.0f fps", engine.poseMs, engine.poseFPS))
-            if let f = engine.attempt?.footage {
-                say(String(format: "selftest recording %.1fs, %d poses, offset %.3f, mirrored %@", f.track.duration, f.track.samples.count,
-                           engine.attempt!.offset, "\(engine.attempt!.mirrored)"))
-            } else { say("selftest recording missing") }
-            say("selftest done")
+            report(engine, moves: r.moveCount)
         }.environment(library).preferredColorScheme(.dark)
         present(view)
+    }
+
+    @MainActor static func report(_ engine: GameEngine, moves: Int) {
+        let h = Rating.allCases.map { r in engine.card.results.filter { $0.rating == r }.count }
+        say("selftest score \(engine.card.score) stars \(engine.card.stars) scored \(engine.card.results.count)/\(moves) miss..perfect \(h) combo \(engine.card.bestCombo)")
+        say(String(format: "selftest pose %.1f ms, %.0f fps", engine.poseMs, engine.poseFPS))
+        if let f = engine.attempt?.footage {
+            say(String(format: "selftest recording %.1fs, %d poses, offset %.3f, mirrored %@", f.track.duration, f.track.samples.count,
+                       engine.attempt!.offset, "\(engine.attempt!.mirrored)"))
+        } else { say("selftest recording missing") }
+        say("selftest done")
     }
 
     @MainActor static func submit(_ library: RoutineLibrary, _ routine: String, _ player: String) async {

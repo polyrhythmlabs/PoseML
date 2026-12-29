@@ -44,3 +44,62 @@ enum StickFigure {
         }
     }
 }
+
+extension StickFigure {
+    /// Thin limbs and white joints, over video. A violet underlay keeps it readable on
+    /// pale walls.
+    static func skeleton(_ p: [SIMD2<Float>], _ c: [Float], _ ctx: GraphicsContext, width: CGFloat, flip: Bool,
+                         joints: Bool, map: (SIMD2<Float>) -> CGPoint) {
+        guard p.count == Joint.count else { return }
+        let bones = DancerPose.bones.filter { min(c[$0.0.rawValue], c[$0.1.rawValue]) > 0.25 }
+        let lines = bones.map { a, b in
+            Path { $0.move(to: map(p[a.rawValue])); $0.addLine(to: map(p[b.rawValue])) }
+        }
+        for l in lines {
+            ctx.stroke(l, with: .color(Theme.shade.opacity(0.4)), style: StrokeStyle(lineWidth: width * 1.9, lineCap: .round))
+        }
+        for (l, (a, b)) in zip(lines, bones) {
+            ctx.stroke(l, with: .color(color(a, b, flip: flip)), style: StrokeStyle(lineWidth: width, lineCap: .round))
+        }
+        guard joints else { return }
+        for j in Joint.leftShoulder.rawValue...Joint.rightAnkle.rawValue where c[j] > 0.25 {
+            let q = map(p[j]), r = width * 0.95
+            ctx.fill(Path(ellipseIn: CGRect(x: q.x - r, y: q.y - r, width: 2 * r, height: 2 * r)), with: .color(Theme.core))
+        }
+    }
+}
+
+/// A solid figure of one key pose, built once and then only moved. Feet at the origin,
+/// `height` points for a standing body, so a crouch looks like a crouch.
+struct Pictogram {
+    static let height: CGFloat = 86
+    private let parts: [Path]
+
+    init?(_ s: PoseTrack.Sample?, body: CGFloat) {
+        guard let s, body > 0 else { return nil }
+        let seen = s.p.indices.filter { s.c[$0] > 0.25 }.map { s.p[$0] }
+        guard let x0 = seen.map(\.x).min(), let x1 = seen.map(\.x).max(), let y1 = seen.map(\.y).max() else { return nil }
+        let k = Self.height / body, w = Self.height * 0.085
+        func at(_ j: Joint) -> CGPoint {
+            let q = s.p[j.rawValue]
+            return CGPoint(x: CGFloat(q.x - (x0 + x1) / 2) * k, y: CGFloat(q.y - y1) * k)
+        }
+        let legs: Set<Joint> = [.leftHip, .rightHip, .leftKnee, .rightKnee, .leftAnkle, .rightAnkle]
+        var parts = DancerPose.bones.filter { ![.head, .neck, .hip].contains($0.0) }.map { a, b in
+            Path { $0.move(to: at(a)); $0.addLine(to: at(b)) }
+                .strokedPath(StrokeStyle(lineWidth: legs.contains(a) ? w * 1.15 : w, lineCap: .round))
+        }
+        let torso = Path { $0.addLines([.leftShoulder, .rightShoulder, .rightHip, .leftHip].map(at)); $0.closeSubpath() }
+        parts += [torso, torso.strokedPath(StrokeStyle(lineWidth: w, lineJoin: .round))]
+        let h = at(.head), n = at(.neck), m = CGPoint(x: h.x * 0.65 + n.x * 0.35, y: h.y * 0.65 + n.y * 0.35)
+        parts.append(Path(ellipseIn: CGRect(x: m.x - w, y: m.y - w, width: 2 * w, height: 2 * w)))
+        self.parts = parts
+    }
+
+    func draw(_ ctx: GraphicsContext, feet: CGPoint, height: CGFloat, color: Color) {
+        var c = ctx
+        c.translateBy(x: feet.x, y: feet.y)
+        c.scaleBy(x: height / Self.height, y: height / Self.height)
+        for p in parts { c.fill(p, with: .color(color)) }
+    }
+}

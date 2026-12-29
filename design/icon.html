@@ -1,0 +1,13 @@
+<!DOCTYPE html><meta charset="utf-8"><title>Adjust Dance: app icon</title>
+<!-- 1024 x 1024. Screenshot at that window size to get AppIcon.png. -->
+<body style="margin:0;background:#1b0d3a"><canvas id="c" width="1024" height="1024" style="display:block"></canvas>
+<script src="solo-routine.js"></script><script src="stage.js"></script>
+<script>
+const c=document.getElementById('c').getContext('2d'),N=1024;
+let g=c.createRadialGradient(512,560,60,512,560,720);g.addColorStop(0,'#54309c');g.addColorStop(.55,'#2b1560');g.addColorStop(1,'#160934');c.fillStyle=g;c.fillRect(0,0,N,N);
+c.globalCompositeOperation='screen';
+for(const [x,t,col] of [[90,330,PINK],[934,694,BLUE]]){g=c.createLinearGradient(x,0,t,1000);g.addColorStop(0,`rgba(${col},.75)`);g.addColorStop(1,`rgba(${col},0)`);c.fillStyle=g;c.beginPath();c.moveTo(x-40,-20);c.lineTo(x+40,-20);c.lineTo(t+230,N);c.lineTo(t-230,N);c.fill()}
+c.globalCompositeOperation='source-over';
+const P=pose(moves[2].k),h=760,y=872;
+icon(c,P,512-34,y,h,`rgb(${PINK})`);icon(c,P,512+34,y,h,`rgb(${BLUE})`);icon(c,P,512,y,h,'#fff0cf');
+</script></body>

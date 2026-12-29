@@ -9,19 +9,23 @@ import SwiftUI
 @MainActor @Observable
 final class GameEngine {
     enum Phase: Equatable { case loading, framing, countdown(Int), playing, finishing, finished, failed(String) }
-    struct LivePose { var points: [SIMD2<Float>]; var confidence: [Float]; var size: CGSize }
+    struct LivePose { var points: [SIMD2<Float>]; var confidence: [Float]; var size: CGSize; var time: Double }
 
     private(set) var phase = Phase.loading
     private(set) var card: ScoreCard
     private(set) var attempt: Attempt?
     private(set) var feedback: (id: Int, rating: Rating, gold: Bool)?
-    private(set) var live: LivePose?
+    private(set) var isPaused = false
+    // Read by the stage once per display frame, so they don't need to announce changes.
+    @ObservationIgnored private(set) var live: LivePose?
+    @ObservationIgnored private(set) var trail: [LivePose] = []      // the last half second, oldest first
+    @ObservationIgnored private(set) var liveCamera = LiveFollowCam()
     private(set) var framingHint = "Step back until your whole body is in view"
     private(set) var framingProgress = 0.0
     private(set) var poseMs = 0.0
     private(set) var delayMs = 0.0
     private(set) var poseFPS = 0.0
-    private(set) var playerImage: CGImage?   // simulated player only
+    @ObservationIgnored private(set) var playerImage: CGImage?   // simulated player only
 
     let choreo: Choreography
     let camera: FollowCam
@@ -32,8 +36,12 @@ final class GameEngine {
     private var endObserver: NSObjectProtocol?
     private var countdownTask: Task<Void, Never>?
     private let simulated: (url: URL, offset: Double)?
+    /// Loop the routine with tracking running but nothing scored (the effects gallery).
+    private let rehearsal: Bool
 
-    init(choreo: Choreography, video: URL, rate: Float = 1, simulated: (url: URL, offset: Double)? = nil) {
+    init(choreo: Choreography, video: URL, rate: Float = 1, simulated: (url: URL, offset: Double)? = nil,
+         rehearsal: Bool = false) {
+        self.rehearsal = rehearsal
         self.choreo = choreo
         camera = FollowCam(track: choreo.track)
         self.rate = rate
@@ -53,29 +61,53 @@ final class GameEngine {
             let engines = try await Engines.shared.value
             let worker = Worker(engines: engines, choreo: choreo)
             self.worker = worker
-            let source: PlayerSource = simulated.map {
-                FilePlayerSource(url: $0.url, offset: $0.offset, queue: engines.queue)
-            } ?? CameraSource(queue: engines.queue)
-            engines.queue.sync { worker.begin(mirror: source.isCamera ? nil : false) }
-            source.onFrame = { [weak self] frame, media, captured in
-                let update = worker.process(frame, media: media, captured: captured, wantsImage: !source.isCamera)
-                Task { @MainActor [weak self] in self?.apply(update) }
-            }
-            try await source.start(item: player.currentItem!)
-            self.source = source
+            try await connect(engines, worker)
             endObserver = NotificationCenter.default.addObserver(
                 forName: AVPlayerItem.didPlayToEndTimeNotification, object: player.currentItem, queue: .main
             ) { [weak self] _ in
                 Task { @MainActor in
+                    if self?.rehearsal == true { return await self!.seek(to: 0) }
                     try? await Task.sleep(for: .seconds(0.4))
                     self?.finish()
                 }
             }
-            phase = .framing
+            phase = rehearsal ? .playing : .framing
+            if rehearsal, !isPaused { player.playImmediately(atRate: rate) }
         } catch {
             phase = .failed(error.localizedDescription)
         }
     }
+
+    private func connect(_ engines: Engines, _ worker: Worker) async throws {
+        let source: PlayerSource = simulated.map {
+            FilePlayerSource(url: $0.url, offset: $0.offset, queue: engines.queue)
+        } ?? CameraSource(queue: engines.queue)
+        engines.queue.sync { worker.begin(mirror: source.isCamera ? nil : false) }
+        let isCamera = source.isCamera
+        source.onFrame = { [weak self] frame, media, captured in
+            let update = worker.process(frame, media: media, captured: captured, wantsImage: !isCamera)
+            Task { @MainActor [weak self] in self?.apply(update) }
+        }
+        try await source.start(item: player.currentItem!)
+        self.source = source
+    }
+
+    /// Jump within the routine. Rehearsal only: scoring can't go backwards.
+    func seek(to t: Double) async {
+        guard rehearsal else { return }
+        await player.seek(to: CMTime(seconds: t, preferredTimescale: 60000), toleranceBefore: .zero, toleranceAfter: .zero)
+        dropTrail()
+        // A file can only be read forwards.
+        if simulated != nil, let worker, let engines = try? await Engines.shared.value {
+            source?.stop()
+            source = nil
+            try? await connect(engines, worker)
+        }
+        if !isPaused { player.playImmediately(atRate: rate) }
+    }
+
+    /// Forget the player's last poses, e.g. after a jump.
+    func dropTrail() { live = nil; trail = []; liveCamera = LiveFollowCam() }
 
     func skipFraming() { if phase == .framing { beginCountdown() } }
 
@@ -93,8 +125,22 @@ final class GameEngine {
         }
     }
 
-    func pause() { player.pause() }
-    func resume() { if phase == .playing { player.playImmediately(atRate: rate) } }
+    /// Stops the song, and the countdown if it's running. Stays paused until `resume`.
+    func pause() {
+        switch phase {
+        case .playing, .countdown: break
+        default: if !rehearsal { return }
+        }
+        countdownTask?.cancel()
+        player.pause()
+        isPaused = true
+    }
+    /// Counts back in, so there's time to walk back into place.
+    func resume() {
+        guard isPaused else { return }
+        isPaused = false
+        if rehearsal { player.playImmediately(atRate: rate) } else { beginCountdown() }
+    }
 
     /// Ends the session. Safe to call more than once.
     func stop() {
@@ -131,6 +177,11 @@ final class GameEngine {
 
     private func apply(_ u: Worker.Update) {
         live = u.pose
+        if let p = u.pose {
+            liveCamera.observe(p.points, p.confidence, size: p.size, at: p.time)
+            trail.append(p)
+            trail.removeAll { p.time - $0.time > 0.5 }
+        }
         poseMs = u.poseMs; delayMs = u.delayMs; poseFPS = u.fps
         if let image = u.image { playerImage = image }
         if phase == .framing {
@@ -138,7 +189,8 @@ final class GameEngine {
             framingProgress = u.framing.progress
             if u.framing.progress >= 1 { beginCountdown() }
         }
-        if phase == .playing { record(u.results) }
+        // Whatever the phase: a move can finish scoring just as the game is paused and resumed.
+        if !u.results.isEmpty { record(u.results) }
     }
 
     private func record(_ new: [MoveResult]) {
@@ -180,7 +232,7 @@ final class GameEngine {
             if let pose {
                 body.observe(points: pose.points, confidence: pose.confidence)
                 shown = LivePose(points: smoother.filter(pose.points, at: captured, bodySize: body.torso * 3),
-                                 confidence: pose.confidence, size: size)
+                                 confidence: pose.confidence, size: size, time: captured)
                 if scoring, let f = body.feature(points: pose.points, confidence: pose.confidence) {
                     series.append(f, at: media)
                 }
@@ -196,7 +248,7 @@ final class GameEngine {
             lastFrame = t1
             var image: CGImage?
             if wantsImage {
-                let i = CIImage(cvPixelBuffer: frame).transformed(by: .init(scaleX: 0.3, y: 0.3))
+                let i = CIImage(cvPixelBuffer: frame).transformed(by: .init(scaleX: 0.6, y: 0.6))
                 image = ci.createCGImage(i, from: i.extent)
             }
             return Update(pose: shown, poseMs: (t1 - t0) * 1000, delayMs: (t1 - captured) * 1000, fps: fps,

@@ -85,6 +85,10 @@ targets:
     platform: iOS
     sources:
       - path: DanceApp/Sources
+      - path: DanceApp/Assets.xcassets   # app icon, drawn by design/icon.html
+      # Static cuts of the OFL fonts (Big Shoulders Display 900; Figtree 400/600/700).
+      - path: DanceApp/Fonts
+        buildPhase: resources
       # Optional, git-ignored: *.mp4 here become routines on first launch.
       - path: DanceApp/Samples
         type: folder
@@ -102,6 +106,11 @@ targets:
         CFBundleDisplayName: Dance Match
         NSCameraUsageDescription: Your front camera follows and records your moves so they can be scored and replayed. Video stays on this phone unless you share it.
         UIUserInterfaceStyle: Dark
+        UIAppFonts:
+          - BigShouldersDisplay-Black.ttf
+          - Figtree-Regular.ttf
+          - Figtree-SemiBold.ttf
+          - Figtree-Bold.ttf
         UILaunchScreen: {}
         UISupportedInterfaceOrientations:
           - UIInterfaceOrientationPortrait
@@ -114,6 +123,7 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: dev.poseml.dance
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         SWIFT_VERSION: "5.0"
         TARGETED_DEVICE_FAMILY: "1"
         CODE_SIGN_STYLE: Automatic

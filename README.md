@@ -24,6 +24,8 @@ scripts/deploy-dance.sh                                    # build, sign, instal
 ```
 
 Any `*.mp4` in `ios/DanceApp/Samples/` (git-ignored) becomes a routine on first launch.
+The wand on the Routines screen opens the effects gallery: fire any rating, streak or gold move, and
+adjust the effects on the phone. The game uses whatever was last set there.
 
 The game uses the **dancer pipeline** (`PoseMLKit/Dancer`, `PoseMLKit/Choreo`), not the older
 BlazePose `PosePipeline`:
