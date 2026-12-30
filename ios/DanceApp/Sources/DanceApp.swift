@@ -2,15 +2,14 @@ import SwiftUI
 
 @main
 struct DanceApp: App {
-    @State private var library = RoutineLibrary()
+    init() { Scratch.empty(); Scratch.removeOldRoutines() }
 
     var body: some Scene {
         WindowGroup {
-            LibraryView()
-                .environment(library)
+            HomeView()
                 .preferredColorScheme(.dark)
                 .tint(Theme.right)
-                .task { await DevTools.runIfRequested(library: library) }
+                .task { await DevTools.runIfRequested() }
         }
     }
 }
@@ -32,6 +31,7 @@ enum Theme {
     static let gold = Color(hex: 0xFFD648)
     static let star = Color(hex: 0xFFCF7D)
     static let cream = Color(hex: 0xFFF0CF)
+    static let soft = Color(hex: 0xD5C8EF)      // quieter words, off the video
     static let ribbon = Color(hex: 0xFFFAF2)
     static let ribbonEdge = Color(hex: 0x3E2278)
 

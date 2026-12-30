@@ -6,7 +6,6 @@ import SwiftUI
 
 struct EffectsGallery: View {
     let routine: Routine
-    @Environment(RoutineLibrary.self) private var library
     @Environment(\.dismiss) private var dismiss
     @Environment(\.scenePhase) private var scenePhase
     @AppStorage("showTiming") private var showTiming = false
@@ -65,10 +64,7 @@ struct EffectsGallery: View {
     private func open() {
         let at = engine?.player.currentTime().seconds ?? 0
         engine?.stop()
-        guard let choreo = try? library.choreography(routine) else { return dismiss() }
-        let video = library.videoURL(routine)
-        let e = GameEngine(choreo: choreo, video: video, rate: speed,
-                           simulated: camera && Self.hasCamera ? nil : (video, 0), rehearsal: true)
+        let e = GameEngine(routine, rate: speed, simulated: camera && Self.hasCamera ? nil : (routine.video, 0), rehearsal: true)
         engine = e
         Task { await e.start(); if at > 0 { await e.seek(to: at) } }
     }
@@ -81,7 +77,7 @@ struct EffectsGallery: View {
         combo = rating >= .good ? combo + 1 : 0
         points = min(points + rating.points * (gold ? 2 : 1), most)
         let score = Int((points / most * 10_000).rounded())
-        effects.fire(rating, gold: gold, combo: combo, score: score, stars: [2000, 3500, 5000, 6500, 8000].filter { score >= $0 }.count)
+        effects.fire(rating, gold: gold, combo: combo, score: score, stars: ScoreCard.starScores.filter { score >= $0 }.count)
     }
 
     /// Jump to the hit that makes this streak.

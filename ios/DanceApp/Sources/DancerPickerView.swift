@@ -1,6 +1,7 @@
 // Tap the dancer to follow. Opens on the clearest moment with the central dancer selected, and
-// skips itself when there's only one person to choose.
+// skips itself when there's only one person to choose. The light is on whoever is selected.
 
+import AVFoundation
 import PoseMLKit
 import SwiftUI
 
@@ -14,96 +15,146 @@ struct DancerPickerView: View {
     @State private var moment = 0
     @State private var person: Int?
     @State private var failure: String?
+    @State private var first: CGImage?
 
     var body: some View {
-        VStack(spacing: 14) {
-            HStack {
-                Button("Cancel", action: cancel)
-                Spacer()
+        if let failure {
+            StageCard {
+                Text("Couldn't read this video").font(Theme.display(34)).multilineTextAlignment(.center)
+                Text(failure).multilineTextAlignment(.center)
+                Button("Close", action: cancel).buttonStyle(StageButton(main: true))
             }
-            if let found, !found.moments.isEmpty {
-                Text(prompt).font(.title2.bold()).multilineTextAlignment(.center)
-                stage(found.moments[moment])
-                if found.moments[moment].people.isEmpty {
-                    Text("Nobody is clearly visible here. Try another moment.").foregroundStyle(.secondary)
-                } else {
-                    Text(person == nil ? "Tap the dancer to follow" : "Tap someone else to switch").foregroundStyle(.secondary)
-                }
-                filmstrip(found)
-                Button { if let person { chosen(found.moments[moment].choice(person)) } } label: {
-                    Text("Follow this dancer").frame(maxWidth: .infinity)
-                }
-                .buttonStyle(.borderedProminent).controlSize(.large).disabled(person == nil)
-            } else if let failure {
-                ContentUnavailableView("Couldn't read this video", systemImage: "exclamationmark.triangle", description: Text(failure))
-            } else {
-                Spacer(); ProgressView("Finding the dancers").controlSize(.large); Spacer()
+            .font(Theme.body(17)).foregroundStyle(Theme.cream)
+        } else if let found {
+            GeometryReader { geo in
+                let s = geo.safeAreaInsets
+                let l = StageLayout(size: CGSize(width: geo.size.width + s.leading + s.trailing, height: geo.size.height + s.top + s.bottom), safe: s)
+                picker(found, l).frame(width: l.size.width, height: l.size.height).ignoresSafeArea()
             }
+            .background(Theme.ink.ignoresSafeArea())
+            .font(Theme.body(15)).foregroundStyle(Theme.cream)
+            .statusBarHidden().persistentSystemOverlays(.hidden)
+        } else {
+            RoomScreen(close: cancel) { _, size, _ in
+                if let first {
+                    Image(decorative: first, scale: 1).resizable().scaledToFill().frame(width: size.width, height: size.height).clipped()
+                    Theme.shade.opacity(0.7)
+                }
+            } foot: { l in
+                Text("Finding the dancers").font(Theme.display(46 * l.u)).lineLimit(1).minimumScaleFactor(0.7).accessibilityAddTraits(.isHeader)
+                    .padding(.bottom, 48 * l.u)     // where learning's title will be
+            }
+            .task { await load() }
         }
-        .padding(16)
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(Theme.ink)
-        .task { await load() }
     }
 
     private func load() async {
-        guard found == nil else { return }
+        let maker = AVAssetImageGenerator(asset: AVURLAsset(url: video))
+        maker.appliesPreferredTrackTransform = true
+        maker.maximumSize = CGSize(width: 960, height: 960)
+        first = try? await maker.image(at: .zero).image
         do {
             let engines = try await Engines.shared.value
             let s = try await engines.analyzer.suggest(url: video)
             guard !Task.isCancelled else { return }
-            if !alwaysAsk, !s.hasSeveralPeople { return chosen(s.choice) }
+            if !alwaysAsk, !s.hasSeveralPeople { return chosen(s.earliest) }
             guard !s.moments.isEmpty else { failure = "No frames could be read."; return }
             moment = s.best; person = s.moments[s.best].suggested
             found = s
-        } catch { failure = error.localizedDescription }
+        } catch { if !Task.isCancelled { failure = error.localizedDescription } }
     }
 
-    private func stage(_ m: DancerSuggestions.Moment) -> some View {
+    // MARK: Layout
+
+    @ViewBuilder private func picker(_ s: DancerSuggestions, _ l: StageLayout) -> some View {
+        let u = l.u, m = s.moments[moment]
+        // On its side, the picture takes the left half.
+        let wide = l.size.width > l.size.height
+        let parts = Group {
+            stage(m, u).frame(maxWidth: .infinity, maxHeight: .infinity)
+                .padding(.top, l.top + (wide ? 16 : 74) * u).padding(.bottom, wide ? l.bottom + 16 * u : 0)
+            VStack(alignment: .leading, spacing: 0) {
+                Text(prompt).font(Theme.display(40 * u)).lineLimit(2).fixedSize(horizontal: false, vertical: true)
+                    .accessibilityAddTraits(.isHeader)
+                Text(m.people.isEmpty ? "Nobody is clearly visible here. Try another moment."
+                     : person == nil ? "Tap the dancer to follow." : "Tap someone else to switch.")
+                    .foregroundStyle(Theme.soft).padding(.top, 8 * u)
+                filmstrip(s, u).padding(.top, 18 * u)
+                Button("Follow this dancer") { if let person { chosen(m.choice(person)) } }
+                    .buttonStyle(StageButton(main: true)).disabled(person == nil).opacity(person == nil ? 0.4 : 1)
+                    .padding(.top, 20 * u)
+            }
+            .padding(.leading, (wide ? 0 : l.left) + 20 * u).padding(.trailing, l.right + 20 * u).padding(.bottom, l.bottom + 20 * u)
+            .frame(maxWidth: .infinity, maxHeight: wide ? .infinity : nil, alignment: .bottomLeading)
+        }
+        ZStack(alignment: .topTrailing) {
+            if wide { HStack(spacing: 20 * u) { parts } } else { VStack(spacing: 20 * u) { parts } }
+            Button("Cancel", systemImage: "xmark", action: cancel).buttonStyle(StageIconButton())
+                .padding(.top, l.top + 16 * u).padding(.trailing, l.right + 16 * u)
+        }
+    }
+
+    private func stage(_ m: DancerSuggestions.Moment, _ u: CGFloat) -> some View {
         Image(decorative: m.image, scale: 1).resizable().scaledToFit()
             .overlay {
                 GeometryReader { geo in
+                    let size = geo.size
+                    let box = { (i: Int) in
+                        CGRect(x: m.people[i].minX * size.width, y: m.people[i].minY * size.height,
+                               width: m.people[i].width * size.width, height: m.people[i].height * size.height)
+                    }
                     ZStack(alignment: .topLeading) {
+                        // The room goes dark around the chosen dancer.
+                        Canvas { ctx, _ in
+                            guard let person else { return }
+                            ctx.addFilter(.blur(radius: 10 * u))
+                            ctx.fill(Path { p in
+                                p.addRect(CGRect(origin: .zero, size: size).insetBy(dx: -40, dy: -40))
+                                p.addRoundedRect(in: box(person).insetBy(dx: -8 * u, dy: -8 * u), cornerSize: CGSize(width: 24 * u, height: 24 * u))
+                            }, with: .color(Theme.shade.opacity(0.62)), style: FillStyle(eoFill: true))
+                        }
                         ForEach(m.people.indices, id: \.self) { i in
-                            let b = m.people[i], on = i == person
-                            RoundedRectangle(cornerRadius: 10)
-                                .stroke(on ? Theme.right : .white.opacity(0.75), lineWidth: on ? 4 : 1.5)
-                                .frame(width: b.width * geo.size.width, height: b.height * geo.size.height)
-                                .offset(x: b.minX * geo.size.width, y: b.minY * geo.size.height)
-                                .accessibilityElement()
-                                .accessibilityLabel("Dancer \(i + 1)")
+                            let b = box(i), on = i == person
+                            RoundedRectangle(cornerRadius: 12 * u)
+                                .stroke(on ? Theme.cream : Theme.upcoming.opacity(0.8), lineWidth: (on ? 3 : 1.5) * u)
+                                .frame(width: b.width, height: b.height).offset(x: b.minX, y: b.minY)
+                                .accessibilityElement().accessibilityLabel("Dancer \(i + 1)")
                                 .accessibilityAddTraits(on ? [.isButton, .isSelected] : .isButton)
                                 .accessibilityAction { person = i }
                         }
                     }
-                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                    .frame(width: size.width, height: size.height, alignment: .topLeading)
                     .contentShape(Rectangle())
                     .onTapGesture { p in
-                        if let i = m.person(at: CGPoint(x: p.x / geo.size.width, y: p.y / geo.size.height)) { person = i }
+                        if let i = m.person(at: CGPoint(x: p.x / size.width, y: p.y / size.height)) { person = i }
                     }
                 }
             }
-            .clipShape(RoundedRectangle(cornerRadius: 12))
-            .frame(maxHeight: .infinity)
+            .clipShape(RoundedRectangle(cornerRadius: 14 * u))
     }
 
-    private func filmstrip(_ s: DancerSuggestions) -> some View {
+    private func filmstrip(_ s: DancerSuggestions, _ u: CGFloat) -> some View {
         ScrollViewReader { scroll in
             ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 6) {
+                HStack(spacing: 8 * u) {
                     ForEach(s.moments) { m in
+                        let on = m.id == moment
                         Button { moment = m.id; person = m.suggested } label: {
                             Image(decorative: m.image, scale: 1).resizable().scaledToFill()
-                                .frame(width: 58, height: 58).clipShape(RoundedRectangle(cornerRadius: 8))
-                                .overlay(RoundedRectangle(cornerRadius: 8).stroke(m.id == moment ? Theme.right : .clear, lineWidth: 3))
+                                .frame(width: 52 * u, height: 68 * u).clipShape(RoundedRectangle(cornerRadius: 12 * u))
+                                .opacity(on ? 1 : 0.6)
+                                .overlay { if on { RoundedRectangle(cornerRadius: 12 * u).inset(by: -1.25 * u).stroke(Theme.cream, lineWidth: 2.5 * u) } }
+                                .contentShape(Rectangle())
                         }
-                        .buttonStyle(.plain).id(m.id).accessibilityLabel("Moment at \(Int(m.time)) seconds")
+                        .buttonStyle(PressStyle()).id(m.id)
+                        .accessibilityLabel("Moment at \(clock(m.time))").accessibilityAddTraits(on ? .isSelected : [])
                     }
                 }
-                .padding(3)
+                .padding(.vertical, 3 * u).padding(.horizontal, 20 * u)
             }
+            .padding(.horizontal, -20 * u)
             .onAppear { scroll.scrollTo(moment, anchor: .center) }
         }
-        .frame(height: 64)
+        .frame(height: 74 * u)
     }
 }

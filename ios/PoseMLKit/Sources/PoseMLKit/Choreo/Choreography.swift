@@ -25,21 +25,26 @@ public struct Choreography: Codable, Sendable {
         moves = Self.segment(series: series, beats: beats, duration: track.duration)
     }
 
-    static func segment(series: FeatureSeries, beats: BeatGrid, duration: Double) -> [Move] {
+    /// Where moves can be: every couple of beats.
+    static func windows(_ beats: BeatGrid) -> [(start: Double, end: Double)] {
         guard beats.beats.count > 2 else { return [] }
         // ~1-1.8 s per move: long enough to be a phrase, short enough for snappy feedback.
         let period = 60 / beats.bpm
         let per = [1, 2, 4].first { Double($0) * period >= 0.95 } ?? 4
+        return stride(from: 0, to: beats.beats.count - per, by: per).map { (beats.beats[$0], beats.beats[$0 + per]) }
+    }
+
+    /// Enough of the dancer in view, and enough dancing.
+    static func isMove(_ s: FeatureSeries.Stats) -> Bool { s.coverage > 0.8 && s.energy > 0.35 }
+
+    static func segment(series: FeatureSeries, beats: BeatGrid, duration: Double) -> [Move] {
         var moves: [Move] = []
-        var i = 0
-        while i + per < beats.beats.count {
-            let a = beats.beats[i], b = beats.beats[i + per]
-            i += per
+        for (a, b) in windows(beats) {
             guard b <= duration + 0.05, let stats = series.stats(
                     from: a, to: b,
                     // Keep pictograms apart so the lane stays readable.
                     keyAfter: (moves.last?.keyTime ?? -.infinity) + 0.75 * (b - a)),
-                stats.coverage > 0.8, stats.energy > 0.35
+                isMove(stats)
             else { continue }
             moves.append(Move(id: moves.count, start: a, end: b, keyTime: stats.keyTime,
                               isGold: false, energy: stats.energy))

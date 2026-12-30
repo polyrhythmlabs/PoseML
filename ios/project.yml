@@ -89,7 +89,7 @@ targets:
       # Static cuts of the OFL fonts (Big Shoulders Display 900; Figtree 400/600/700).
       - path: DanceApp/Fonts
         buildPhase: resources
-      # Optional, git-ignored: *.mp4 here become routines on first launch.
+      # Optional, git-ignored: a video here is the sample the test tools use (DevTools.swift).
       - path: DanceApp/Samples
         type: folder
         buildPhase: resources
@@ -103,8 +103,8 @@ targets:
     info:
       path: DanceApp/Info.plist
       properties:
-        CFBundleDisplayName: Dance Match
-        NSCameraUsageDescription: Your front camera follows and records your moves so they can be scored and replayed. Video stays on this phone unless you share it.
+        CFBundleDisplayName: Adjust Dance
+        NSCameraUsageDescription: Your front camera follows and records your moves so they can be scored and replayed. Nothing leaves this phone, and recordings are deleted when you finish.
         UIUserInterfaceStyle: Dark
         UIAppFonts:
           - BigShouldersDisplay-Black.ttf

@@ -78,8 +78,9 @@ struct Pictogram {
     init?(_ s: PoseTrack.Sample?, body: CGFloat) {
         guard let s, body > 0 else { return nil }
         let seen = s.p.indices.filter { s.c[$0] > 0.25 }.map { s.p[$0] }
-        guard let x0 = seen.map(\.x).min(), let x1 = seen.map(\.x).max(), let y1 = seen.map(\.y).max() else { return nil }
-        let k = Self.height / body, w = Self.height * 0.085
+        guard let x0 = seen.map(\.x).min(), let x1 = seen.map(\.x).max(), let y0 = seen.map(\.y).min(), let y1 = seen.map(\.y).max() else { return nil }
+        // Someone right up at the camera still has to fit.
+        let k = Self.height / max(body, CGFloat(y1 - y0) / 1.2), w = Self.height * 0.085
         func at(_ j: Joint) -> CGPoint {
             let q = s.p[j.rawValue]
             return CGPoint(x: CGFloat(q.x - (x0 + x1) / 2) * k, y: CGFloat(q.y - y1) * k)

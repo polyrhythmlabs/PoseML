@@ -27,20 +27,11 @@ struct StageLayout {
         bottom = safe.bottom / 2
         (left, right) = (safe.leading, safe.trailing)
     }
+    /// A height in the mockup, measured up from the bottom of its 780.
+    func y(_ v: CGFloat) -> CGFloat { size.height - bottom - (780 - v) * u }
     var lane: CGFloat { 128 * u }
     var laneY: CGFloat { size.height - bottom - lane }
     var small: CGRect { CGRect(x: size.width - right - 104 * u, y: laneY - 166 * u, width: 90 * u, height: 150 * u) }
-}
-
-/// Maps a pose in video pixels to a view showing that video.
-private struct ViewMap {
-    let rect: CGRect, k: CGFloat, mirror: Bool, width: CGFloat
-    func callAsFunction(_ p: SIMD2<Float>) -> CGPoint {
-        let x = rect.minX + CGFloat(p.x) * k
-        return CGPoint(x: mirror ? width - x : x, y: rect.minY + CGFloat(p.y) * k)
-    }
-    /// The video's frame as it appears, after mirroring.
-    var shown: CGRect { mirror ? CGRect(x: width - rect.maxX, y: rect.minY, width: rect.width, height: rect.height) : rect }
 }
 
 struct StageView: View {
@@ -73,8 +64,7 @@ struct StageView: View {
         }
         .background(Theme.ink.ignoresSafeArea())
         .task {
-            let track = engine.choreo.track, body = engine.camera.body
-            figures = engine.choreo.moves.reduce(into: [:]) { $0[$1.id] = Pictogram(track.sample(at: $1.keyTime), body: body) }
+            figures = Pictogram.all(engine.choreo, body: engine.camera.body)
         }
     }
 
@@ -107,7 +97,7 @@ struct StageView: View {
         let hip = sample(main, now).flatMap { p, c in c[Joint.hip.rawValue] > 0.25 ? mainMap(p[Joint.hip.rawValue]) : nil }
         effects.step(date, spotlight: hip.map { CGPoint(x: $0.x + mainRect.minX, y: $0.y + mainRect.minY) }
             ?? effects.spotlight ?? CGPoint(x: l.size.width / 2, y: l.size.height * 0.45))
-        let age = effects.age(date), beat = beat(at: now)
+        let age = effects.age(date), beat = engine.choreo.beats.position(at: now)
         let m = Moment(now: now, age: age, hit: clamp(1 - age / 0.7), room: effects.room,
                        miss: effects.hit?.rating == .miss ? clamp(1 - age / 0.9) : 0,
                        pulse: calm ? 0 : exp(-(beat - beat.rounded(.down)) * 5), beat: beat,
@@ -162,13 +152,7 @@ struct StageView: View {
                 if skeleton, let (p, c) = sample(side, max(engine.player.currentTime().seconds, 0)) {
                     Canvas { ctx, _ in StickFigure.skeleton(p, c, ctx, width: 2.5 * u, flip: map.mirror, joints: false) { map($0) } }
                 }
-                Text(side.label).font(Theme.display(18 * u)).foregroundStyle(.white)
-                    .shadow(color: Theme.shade.opacity(0.8), radius: 3)
-                    .padding(.leading, 8 * u).padding(.bottom, 4 * u)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
-                Image(systemName: "arrow.left.arrow.right").font(.system(size: 10 * u, weight: .bold)).foregroundStyle(.white)
-                    .frame(width: 22 * u, height: 22 * u).background(Theme.shade.opacity(0.75), in: Circle())
-                    .padding(6 * u).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
+                SmallVideoLabel(side: side, u: u)
             }
         }
         .frame(width: frame.width, height: frame.height)
@@ -207,12 +191,7 @@ struct StageView: View {
             // A good hit spills in from the edges.
             let r = Double(effects.hit?.rating.rawValue ?? 0)
             let spill = r > 1 ? look.edgeFlash * m.hit * (r - 1) / 3 : 0
-            HStack(spacing: 0) {
-                LinearGradient(colors: [Theme.right, Theme.right.opacity(0)], startPoint: .leading, endPoint: .trailing).frame(width: 46 * l.u)
-                Spacer(minLength: 0)
-                LinearGradient(colors: [Theme.left.opacity(0), Theme.left], startPoint: .leading, endPoint: .trailing).frame(width: 46 * l.u)
-            }
-            .opacity(spill)
+            EdgeLights(width: 46 * l.u).opacity(spill)
             // Shade behind the score and the timeline.
             VStack(spacing: 0) {
                 LinearGradient(stops: [.init(color: Theme.shade.opacity(0.78), location: 0),
@@ -240,13 +219,9 @@ struct StageView: View {
 
     /// Fade in and out around gold moves, and flash at every tenth hit in a row.
     private func ribbons(_ ctx: GraphicsContext, _ m: Moment) {
-        var show = 0.0
-        for g in engine.choreo.moves where g.isGold {
-            show = max(show, clamp((m.now - g.start) / 0.2) * clamp((g.end + 0.45 - m.now) / 0.35))
-        }
+        var show = StageDraw.goldGlow(engine.choreo.moves, m.now)
         if let hit = effects.hit, hit.gold || hit.streak { show = max(show, clamp((0.9 - m.age) / 0.35)) }
-        let look = Tuning.shared.look
-        guard show * look.ribbonOpacity > 0.02 else { return }
+        guard show * Tuning.shared.look.ribbonOpacity > 0.02 else { return }
         for joint in [Joint.leftWrist, .rightWrist] {
             // (point, 0 at the hand ... 1 at the tail)
             var path: [(CGPoint, Double)] = []
@@ -262,60 +237,29 @@ struct StageView: View {
                     path.append((m.mainMap(p.points[joint.rawValue]), (t - p.time) / length))
                 }
             }
-            guard path.count > 3, let a = path.first?.0, let b = path.last?.0, hypot(a.x - b.x, a.y - b.y) >= 8 else { continue }
-            func outline(_ width: Double) -> Path {
-                var one: [CGPoint] = [], two: [CGPoint] = []
-                for (i, (q, u)) in path.enumerated() {
-                    let p = path[max(i - 1, 0)].0, n = path[min(i + 1, path.count - 1)].0
-                    let dx = n.x - p.x, dy = n.y - p.y, len = max(hypot(dx, dy), 0.001), f = width / 2 * (1 - u)
-                    one.append(CGPoint(x: q.x - dy / len * f, y: q.y + dx / len * f))
-                    two.append(CGPoint(x: q.x + dy / len * f, y: q.y - dx / len * f))
-                }
-                return Path { $0.addLines(one + two.reversed()); $0.closeSubpath() }
-            }
-            func fade(_ c: Color, _ o: Double) -> GraphicsContext.Shading {
-                .linearGradient(Gradient(colors: [c.opacity(o), c.opacity(0)]), startPoint: a, endPoint: b)
-            }
-            var layer = ctx
-            layer.opacity = show
-            layer.fill(outline(look.ribbonWidth + 5), with: fade(Theme.ribbonEdge, look.ribbonOpacity * 0.3))
-            layer.fill(outline(look.ribbonWidth), with: fade(Theme.ribbon, look.ribbonOpacity))
+            StageDraw.ribbon(ctx, path, show)
         }
     }
 
     // MARK: Score, rating, timeline
 
-    /// Text by its baseline, like the mockup's canvas.
-    private func text(_ ctx: GraphicsContext, _ s: String, _ x: CGFloat, _ y: CGFloat, _ size: CGFloat,
-                      _ shading: GraphicsContext.Shading = .color(Theme.cream), trailing: Bool = false) {
-        var t = ctx.resolve(Text(s).font(Theme.display(size)))
-        t.shading = shading
-        let box = CGSize(width: 2000, height: 400)
-        ctx.draw(t, at: CGPoint(x: x, y: y - t.firstBaseline(in: box)), anchor: trailing ? .topTrailing : .topLeading)
-    }
-
     private func hud(_ ctx: GraphicsContext, _ l: StageLayout, _ m: Moment) {
         let u = l.u, w = l.size.width, x0 = l.left + 20 * u, x1 = w - l.right - 18 * u
-        text(ctx, Int(effects.shownScore.rounded()).formatted(), x0, l.top + 62 * u, 48 * u)
+        StageDraw.text(ctx, Int(effects.shownScore.rounded()).formatted(), x0, l.top + 62 * u, 48 * u)
         for i in 0..<5 {
             let on = i < effects.stars
-            ctx.fill(Self.star(CGPoint(x: x1 - CGFloat(4 - i) * 24 * u - 10 * u, y: l.top + 36 * u), (on ? 11 : 8) * u),
+            ctx.fill(StageDraw.star(CGPoint(x: x1 - CGFloat(4 - i) * 24 * u - 10 * u, y: l.top + 36 * u), (on ? 11 : 8) * u),
                      with: .color(on ? Theme.star : .white.opacity(0.38)))
         }
-        if effects.combo > 2 { text(ctx, "\(effects.combo) in a row", x1, l.top + 72 * u, 23 * u, trailing: true) }
+        if effects.combo > 2 { StageDraw.text(ctx, "\(effects.combo) in a row", x1, l.top + 72 * u, 23 * u, trailing: true) }
         timeline(ctx, l, m)
         rating(ctx, l, m, x0)
     }
 
     private func timeline(_ ctx: GraphicsContext, _ l: StageLayout, _ m: Moment) {
         let u = l.u, w = l.size.width, ring = l.left + 66 * u
-        for v in engine.choreo.moves {
-            let d = v.keyTime - m.now, x = ring + d * 94 * u
-            guard x > -50 * u, x < w + 60 * u, let figure = m.figures[v.id] else { continue }
-            let near = clamp(1 - abs(d) / 0.35)
-            let color = d < -0.18 ? Theme.past : v.isGold ? Theme.gold : near > 0.05 ? .white : Theme.upcoming
-            figure.draw(ctx, feet: CGPoint(x: x, y: l.laneY + l.lane - 17 * u), height: (86 + 10 * near) * u, color: color, flip: flip)
-        }
+        StageDraw.poses(ctx, engine.choreo.moves, m.figures, now: m.now, ring: CGPoint(x: ring, y: l.laneY + l.lane - 17 * u),
+                        pace: 94 * u, height: 86 * u, grow: 10 * u, width: w, flip: flip)
         let lit = m.hit > 0 ? effects.hit.map { $0.gold ? Theme.gold : $0.rating.color } : nil
         ctx.stroke(Path(roundedRect: CGRect(x: ring - 46 * u, y: l.laneY + 8 * u, width: 92 * u, height: l.lane - 18 * u), cornerRadius: 18 * u),
                    with: .color(lit ?? Theme.cream), lineWidth: (3 + 2 * m.pulse + 3 * m.hit) * u)
@@ -346,57 +290,6 @@ struct StageView: View {
             fill = .linearGradient(Gradient(colors: [Theme.gold, Color(hex: 0xFFFBE6), Theme.gold]),
                                    startPoint: CGPoint(x: s - 60, y: 0), endPoint: CGPoint(x: s + 60, y: -30))
         }
-        text(c, hit.gold ? "Gold" : hit.rating.label, 0, 0, size, fill)
-    }
-
-    private static func star(_ c: CGPoint, _ r: CGFloat) -> Path {
-        Path { p in
-            p.addLines((0..<10).map { i in
-                let a = Double(i) * .pi / 5 - .pi / 2, q = i % 2 == 1 ? r * 0.45 : r
-                return CGPoint(x: c.x + cos(a) * q, y: c.y + sin(a) * q)
-            })
-            p.closeSubpath()
-        }
-    }
-
-    /// Beats since the start, with the fraction towards the next one.
-    private func beat(at t: Double) -> Double {
-        let b = engine.choreo.beats.beats
-        guard b.count > 1 else { return 0 }
-        var lo = 0, hi = b.count
-        while lo < hi { let m = (lo + hi) / 2; if b[m] <= t { lo = m + 1 } else { hi = m } }
-        let i = min(max(lo - 1, 0), b.count - 2)
-        return Double(i) + min(clamp((t - b[i]) / max(b[i + 1] - b[i], 0.01)), 0.999)
-    }
-}
-
-extension PoseTrack {
-    /// One joint at a time, nil where it isn't seen. Cheaper than `sample` for a trail.
-    func joint(_ j: Joint, at t: Double) -> SIMD2<Float>? {
-        guard t >= 0, let i = index(before: t), samples[i].isValid, samples[i].c[j.rawValue] > 0.3 else { return nil }
-        let a = samples[i]
-        guard i + 1 < samples.count, samples[i + 1].isValid else { return a.p[j.rawValue] }
-        let b = samples[i + 1], u = Float(clamp((t - a.t) / max(b.t - a.t, 1e-6)))
-        return a.p[j.rawValue] + (b.p[j.rawValue] - a.p[j.rawValue]) * u
-    }
-}
-
-/// A spotlight beam, narrow and bright at the lamp, wide and gone at the floor.
-private enum Beam {
-    static let pink = draw(255, 120, 176), blue = draw(88, 211, 242)
-    private static func draw(_ r: Double, _ g: Double, _ b: Double) -> CGImage {
-        let w = 208, h = 512
-        var px = [UInt8](repeating: 0, count: w * h * 4)
-        for y in 0..<h {
-            let v = Double(y) / Double(h), half = mix(8, 94, v), soft = mix(3, 12, v)
-            for x in 0..<w {
-                let a = (1 - v) * clamp((half - abs(Double(x) + 0.5 - Double(w) / 2)) / soft + 0.5), i = (y * w + x) * 4
-                (px[i], px[i + 1], px[i + 2], px[i + 3]) = (UInt8(r * a), UInt8(g * a), UInt8(b * a), UInt8(255 * a))
-            }
-        }
-        return CGImage(width: w, height: h, bitsPerComponent: 8, bitsPerPixel: 32, bytesPerRow: w * 4,
-                       space: CGColorSpace(name: CGColorSpace.sRGB)!,
-                       bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.premultipliedLast.rawValue),
-                       provider: CGDataProvider(data: Data(px) as CFData)!, decode: nil, shouldInterpolate: true, intent: .defaultIntent)!
+        StageDraw.text(c, hit.gold ? "Gold" : hit.rating.label, 0, 0, size, fill)
     }
 }

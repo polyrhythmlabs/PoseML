@@ -5,7 +5,6 @@ import SwiftUI
 struct GameView: View {
     let routine: Routine
     var simulated: (url: URL, offset: Double)?
-    @Environment(RoutineLibrary.self) private var library
     @Environment(\.dismiss) private var dismiss
     @Environment(\.scenePhase) private var scenePhase
     @AppStorage("showTiming") private var showTiming = false
@@ -15,7 +14,6 @@ struct GameView: View {
     @State private var main = StageSide.choreo
     @State private var speed: Float = 1
     @State private var flip = false
-    @State private var failure: String?
     var onFinish: ((GameEngine) -> Void)?
 
     var body: some View {
@@ -23,19 +21,13 @@ struct GameView: View {
             Theme.ink.ignoresSafeArea()
             if let engine {
                 if engine.phase == .finished, let attempt = engine.attempt {
-                    ResultsView(attempt: attempt, routine: routine, choreo: engine.choreo,
-                                routineVideo: library.videoURL(routine), flipped: flip, again: restart) { dismiss() }
+                    ResultsView(attempt: attempt, choreo: engine.choreo, routineVideo: routine.video, flipped: flip,
+                                again: restart) { dismiss() }
                 } else {
                     StageView(engine: engine, effects: effects, skeleton: skeleton, flip: flip, main: $main)
                         .id(ObjectIdentifier(engine))
                     controls(engine)
                     overlay(engine)
-                }
-            } else if let failure {
-                StageCard {
-                    Text("Couldn't open this routine").font(Theme.display(34))
-                    Text(failure).multilineTextAlignment(.center)
-                    Button("Close") { dismiss() }.buttonStyle(StageButton(main: true))
                 }
             }
         }
@@ -61,12 +53,9 @@ struct GameView: View {
         engine?.stop()
         engine?.discardRecording()
         effects.reset()
-        do {
-            let e = GameEngine(choreo: try library.choreography(routine), video: library.videoURL(routine),
-                               rate: speed, simulated: simulated)
-            engine = e
-            Task { await e.start() }
-        } catch { failure = error.localizedDescription }
+        let e = GameEngine(routine, rate: speed, simulated: simulated)
+        engine = e
+        Task { await e.start() }
     }
 
     /// Pause sits low on the left, across from the small video.
@@ -117,8 +106,7 @@ struct GameView: View {
                 // High enough to leave the small video in view: it's how you see where you're standing.
                 .frame(maxHeight: .infinity, alignment: .top).padding(.top, 60)
             case .countdown(let n):
-                Text("\(n)").font(Theme.display(220)).shadow(color: Theme.shade.opacity(0.7), radius: 14)
-                    .id(n).transition(.opacity)
+                CountIn(n: n).id(n)
             case .failed(let why):
                 StageCard {
                     Text("Can't start").font(Theme.display(34))
@@ -129,6 +117,29 @@ struct GameView: View {
                 StageCard { ProgressView("Adding up your score").controlSize(.large) }
             default: EmptyView()
             }
+        }
+    }
+}
+
+/// One of the three counts before the music, in the dark. Reference: design/home.html.
+private struct CountIn: View {
+    let n: Int
+    @State private var began = Date.now
+    @Environment(\.accessibilityReduceMotion) private var calm
+    var body: some View {
+        TimelineView(.animation(minimumInterval: 1 / 60)) { timeline in
+            let f = clamp(timeline.date.timeIntervalSince(began) / 0.8)
+            GeometryReader { geo in
+                ZStack {
+                    Theme.shade.opacity(0.86)
+                    EdgeLights(width: 60).opacity(calm ? 0 : (1 - f) * (0.35 + Double(3 - n) * 0.2))
+                    Text("\(n)").font(Theme.display(min(geo.size.width, geo.size.height) * 0.72))
+                        .scaleEffect(calm ? 1 : mix(1.5, 1, 1 - pow(1 - clamp(f / 0.25), 3)))
+                        .opacity(clamp((1 - f) / 0.25))
+                }
+                .frame(width: geo.size.width, height: geo.size.height)
+            }
+            .ignoresSafeArea()
         }
     }
 }
@@ -186,32 +197,6 @@ extension View {
             frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
                 .padding(.leading, 16).padding(.bottom, l.lane + l.bottom + 16 * l.u - s.bottom)
         }
-    }
-}
-
-struct PoseOverlay: View {
-    let sample: PoseTrack.Sample?, scale: CGFloat, origin: CGPoint
-    var width: CGFloat = 6, flip = false
-    var body: some View {
-        Canvas { ctx, _ in
-            guard let sample else { return }
-            ctx.opacity = 0.8
-            StickFigure.stroke(sample.p, sample.c, ctx, width: width, flip: flip) {
-                CGPoint(x: origin.x + CGFloat($0.x) * scale, y: origin.y + CGFloat($0.y) * scale)
-            }
-        }
-    }
-}
-
-struct StarRow: View {
-    let stars: Int
-    var body: some View {
-        HStack(spacing: 3) {
-            ForEach(0..<5, id: \.self) { i in
-                Image(systemName: i < stars ? "star.fill" : "star").foregroundStyle(i < stars ? Theme.star : .white.opacity(0.4))
-            }
-        }
-        .accessibilityElement().accessibilityLabel("\(stars) of 5 stars")
     }
 }
 

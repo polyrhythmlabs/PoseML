@@ -34,4 +34,4 @@ cp "$PROFILE" "$APP/embedded.mobileprovision"
 codesign --force --sign "Apple Development" --timestamp=none --entitlements "$TMP/ents.plist" "$APP"
 xcrun devicectl device install app --device "$DEVICE" "$APP"
 xcrun devicectl device process launch --terminate-existing --device "$DEVICE" "$BUNDLE_ID" -- "$@" \
-  || echo "Installed. Unlock the phone and open Dance Match."
+  || echo "Installed. Unlock the phone and open Adjust Dance."

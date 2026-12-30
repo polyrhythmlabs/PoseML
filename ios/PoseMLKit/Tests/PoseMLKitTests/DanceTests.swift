@@ -157,4 +157,90 @@ final class DanceTests: XCTestCase {
         XCTAssertEqual(m.person(at: CGPoint(x: 0.63, y: 0.5)), 0)   // just outside
         XCTAssertNil(m.person(at: CGPoint(x: 0.95, y: 0.5)))
     }
+
+    // MARK: Learning and parts
+
+    /// Tracked from the middle outwards, as the analyzer does it.
+    func testScoutFindsTheSameMovesAsTheFinishedRoutine() {
+        let track = dancer(), beats = BeatGrid.metronome(duration: 24)
+        let final = Choreography(rawTrack: track, beats: beats)
+        for pivot in [0, 300] {
+            let scout = MoveScout()
+            let order = Array(track.samples[pivot...]) + track.samples[..<pivot].reversed()
+            var counts: [Int] = [], n = 0
+            for (i, s) in order.enumerated() {
+                if i == 100 { scout.begin(beats: beats) }      // the music arrives late
+                n += scout.add(s, duration: 24).count
+                counts.append(n)
+            }
+            XCTAssertEqual(n, final.moves.count)
+            XCTAssertEqual(counts[99], 0)
+            XCTAssertGreaterThan(counts[200], 2)
+        }
+    }
+
+    func testScoutIgnoresStandingStill() {
+        let scout = MoveScout()
+        scout.begin(beats: .metronome(duration: 10))
+        XCTAssertEqual(dancer(duration: 10, still: true).samples.reduce(0) { $0 + scout.add($1, duration: 10).count }, 0)
+    }
+
+    func testPartsMeetOnAnEightCount() {
+        func parts(_ n: Int, missing: Set<Int> = []) -> [Range<Int>] {
+            var c = Choreography(rawTrack: dancer(duration: 2), beats: BeatGrid(bpm: 120, beats: (0...200).map { Double($0) * 0.5 }, fromMusic: true))
+            c.moves = (0..<200).filter { !missing.contains($0) }.prefix(n).enumerated().map { i, w in
+                Move(id: i, start: Double(w), end: Double(w + 1), keyTime: Double(w) + 0.5, isGold: false, energy: 1)
+            }
+            return c.parts.map(\.moves)
+        }
+        XCTAssertEqual(parts(53), [0..<53, 0..<28, 28..<53, 41..<53])
+        XCTAssertEqual(parts(53, missing: [3]).dropFirst().first, 0..<27)      // still on the eight-count
+        XCTAssertEqual(parts(14), [0..<14, 0..<8, 8..<14])                      // the finish is the second half
+        XCTAssertEqual(parts(9), [0..<9, 0..<4, 4..<9])
+        XCTAssertEqual(parts(5), [0..<5])
+        XCTAssertEqual(parts(0), [])
+    }
+
+    // MARK: What the results screen says
+
+    /// One move every 1.5 s, with these ratings. `gold` and `lags` by position.
+    private func summary(_ ratings: [Rating], gold: Set<Int> = [], lags: [Double] = [], timingKnown: Bool = true) -> RunSummary {
+        let moves = ratings.indices.map {
+            Move(id: $0, start: Double($0) * 1.5, end: Double($0) * 1.5 + 1.4, keyTime: Double($0) * 1.5 + 0.7, isGold: gold.contains($0), energy: 1)
+        }
+        let results = zip(moves, ratings).map { m, r in
+            var s = MoveScore(quality: [0.2, 0.44, 0.54, 0.66, 0.8][r.rawValue], pose: 0, motion: 0, lag: 0, mirrored: false)
+            if m.id < lags.count { s.lag = lags[m.id] }
+            return MoveResult(m, s)
+        }
+        return RunSummary(results: results, moves: moves, timingKnown: timingKnown)
+    }
+
+    func testSummaryFindsTheStreakAndSpreadsItsPicks() {
+        let s = summary([.good, .miss, .perfect, .perfect, .perfect, .great, .ok, .miss, .perfect, .good, .perfect], gold: [3])
+        XCTAssertEqual(s.streak, [2, 3, 4, 5])
+        XCTAssertEqual(s.best, [3, 8, 10])          // gold first; 2 and 4 are the same moment as 3
+        XCTAssertEqual(s.weakest, [1, 7, 9])        // 6 is the same moment as 7
+    }
+
+    func testSummaryOfPerfectShortAndHopelessRuns() {
+        let perfect = summary([.perfect, .perfect, .perfect])
+        XCTAssertEqual(perfect.best, [0, 1, 2])     // too short to spread out
+        XCTAssertEqual(perfect.weakest, [])
+        let missed = summary([.miss, .miss, .miss, .miss])
+        XCTAssertEqual(missed.streak, [])
+        XCTAssertEqual(missed.weakest.count, 2)
+        XCTAssertNil(missed.timing)
+    }
+
+    func testSummaryTiming() {
+        let run = [Rating](repeating: .great, count: 8)
+        XCTAssertEqual(summary(run, lags: [0, 0.05, -0.05, 0.02, 0, 0.1, 0, 0.4]).timing, .on)
+        XCTAssertEqual(summary(run, lags: [Double](repeating: 0.2, count: 8)).timing, .late)
+        XCTAssertEqual(summary(run, lags: [Double](repeating: -0.2, count: 8)).timing, .early)
+        XCTAssertNil(summary(run, lags: [-0.3, 0.3, -0.35, 0.35, 0, -0.25, 0.25, 0]).timing)
+        XCTAssertNil(summary(run, timingKnown: false).timing)
+        XCTAssertNil(summary([.great, .great, .miss, .miss, .miss]).timing)
+        XCTAssertNil(summary([Rating](repeating: .great, count: 6) + [Rating](repeating: .miss, count: 20)).timing)
+    }
 }

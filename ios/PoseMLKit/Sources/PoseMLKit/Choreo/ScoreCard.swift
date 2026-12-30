@@ -25,7 +25,9 @@ public struct ScoreCard: Sendable {
     public init(moves: [Move]) { maxPoints = max(moves.reduce(0) { $0 + ($1.isGold ? 2 : 1) }, 1) }
 
     public var score: Int { Int((earned / maxPoints * 10_000).rounded()) }
-    public var stars: Int { [2000, 3500, 5000, 6500, 8000].filter { score >= $0 }.count }
+    /// The score that earns each star.
+    public static let starScores = [2000, 3500, 5000, 6500, 8000]
+    public var stars: Int { Self.starScores.filter { score >= $0 }.count }
 
     public mutating func add(_ r: MoveResult) {
         results.append(r)

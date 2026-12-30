@@ -30,6 +30,10 @@ public struct MoveScore: Sendable {
     public var lag: Double
     public var mirrored: Bool
     public var rating: Rating { Rating(quality: quality) }
+
+    public init(quality: Float, pose: Float, motion: Float, lag: Double, mirrored: Bool) {
+        (self.quality, self.pose, self.motion, self.lag, self.mirrored) = (quality, pose, motion, lag, mirrored)
+    }
 }
 
 public struct MoveScorer {

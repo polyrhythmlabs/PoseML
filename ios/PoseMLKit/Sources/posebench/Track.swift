@@ -20,9 +20,9 @@ func runTrack(rtm: String, detector: String, out: String, video: String, person:
         guard order.indices.contains(person) else { print("only \(order.count) people"); return }
         choice = m.choice(order[person])
     }
-    let track = try await analyzer.analyze(url: URL(fileURLWithPath: video), choice: choice, progress: { _, pose in
+    let track = try await analyzer.analyze(url: URL(fileURLWithPath: video), choice: choice, progress: { frame in
         warp.append(tracker.model.lastWarpMs); infer.append(tracker.model.lastInferMs)
-        if pose?.acquired == true { acquired += 1 }
+        if frame.pose?.acquired == true { acquired += 1 }
     })
     let dt = CFAbsoluteTimeGetCurrent() - t0
     try JSONEncoder().encode(track).write(to: URL(fileURLWithPath: out))

@@ -141,7 +141,7 @@ final class FilePlayerSource: PlayerSource, @unchecked Sendable {
     }
 
     func start(item: AVPlayerItem) async throws {
-        let reader = try await VideoFrameReader(url: url)
+        let reader = try await VideoSource(url: url).reader(from: max(0, item.currentTime().seconds - offset))
         let thread = Thread { [self] in
             guard var frame = try? reader.next() else { return }
             while running {

@@ -40,6 +40,11 @@ public struct DancerSuggestions: @unchecked Sendable {
         guard moments.indices.contains(best), let i = moments[best].suggested else { return nil }
         return moments[best].choice(i)
     }
+    /// The suggested dancer as early in the video as they're seen, so tracking can run through
+    /// it in order. For when there's nobody to mix them up with.
+    public var earliest: DancerChoice? {
+        moments.first { $0.suggested != nil }.map { $0.choice($0.suggested!) }
+    }
     public var hasSeveralPeople: Bool { moments.contains { $0.people.count > 1 } }
 }
 

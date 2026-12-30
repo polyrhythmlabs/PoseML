@@ -1,6 +1,6 @@
 # Adjust Dance design rules
 
-Locked 2026-12-29. Working references: `balanced.html` (gameplay), `results.html` (results and replay). Open it in Chrome.
+Locked 2026-12-29. Working references: `balanced.html` (gameplay), `results.html` (results and replay), `home.html` (home, learning, ready). Open them in Chrome.
 
 **Principle:** the video is the show. The game lights the room; it doesn't recolour or cover the dancer.
 
@@ -62,15 +62,8 @@ Working reference: `home.html`.
 The mockups are the reference for look and timing; read them before writing each screen. The app is `ios/DanceApp` (SwiftUI) on `ios/PoseMLKit`. Scoring stays as it is. `dancer3d.js`, `directions.html` and `stage-video.html` are earlier explorations, not to be built.
 
 1. **Built 2026-12-29, not yet danced live.** **Gameplay** (`balanced.html` → `GameView.swift`, theme in `DanceApp.swift`). Riskiest: effects over live video without slowing tracking. Include an effects gallery that fires any rating, combo or gold move without dancing. Bundle Big Shoulders Display and Figtree.
-2. **Results and replay** (`results.html` → `ResultsView.swift`). `Comparison` already keeps both videos and pose tracks in sync. Replay is its own screen. Remove the ShareLink. With nothing saved, the headline is the best streak, not "New best".
-3. **Home, learning and ready** (`home.html`, replacing `LibraryView.swift` and `RoutineView.swift`). Photos only. Rename the app to Adjust Dance.
-
-Build steps 2 and 3 next, together with:
-- Playing and scoring one part of a routine.
-- Showing moves while learning: they are only segmented after the whole video is analysed, so this needs a small pipeline change.
-- Restyling the dancer picker for group videos.
-- Real logic for what the pages mock: "Your timing is on" and the three best and weakest moments.
-- No saving. Best scores are gone. The Routines list still keeps routines on disk; remove that when Home replaces it.
+2. **Built 2026-12-29, checked in the simulator only.** **Results and replay** (`results.html` → `ResultsView.swift`, `ReplayView.swift`). `Comparison` already keeps both videos and pose tracks in sync. Replay is its own screen. Remove the ShareLink. With nothing saved, the headline is the best streak, not "New best".
+3. **Built 2026-12-29, checked in the simulator only.** **Home, learning and ready** (`home.html` → `HomeView.swift`, `LearnView.swift`, `ReadyView.swift`). Photos only. The app is renamed Adjust Dance.
 
 Waiting on a person with a phone: a live dance (framing check, follow camera, ribbons, tracking speed, "camera to pose"), and the tuned values from the effects gallery, which become the defaults in `Look.swift`.
 
@@ -81,3 +74,24 @@ Waiting on a person with a phone: a live dance (framing check, follow camera, ri
 - The effects gallery is hidden from the app: `scripts/deploy-dance.sh -- -gallery`. `DevTools.swift` also has `-stills` (hold exact moments for screenshots) and `-dance` (play the first routine with its own video as the player).
 - `ResultsView` already takes `flipped`, so both dancers match what was on screen during the game. Replay must too.
 - In the simulator there is no camera, and if the Mac's lid is closed AVPlayer stays at 0 because the audio clock isn't running.
+
+### Notes from step 2
+
+- `RunSummary` (PoseMLKit, tested) decides the streak, the three best and weakest moments and the timing line. Picks are at least 2.5 seconds apart, and Perfect moves are never offered for practice. The timing line is left out when there's too little to judge or the player drifts both ways.
+- Four or five stars get full lights; three or fewer get the gentler ones. Under three in a row, the headline is "6 of 53 moves landed" instead of a streak.
+- `StageParts.swift` holds the drawing shared by the game, results and replay. `DancerPanel` is one recorded dancer in a lit room; `Comparison` plays both videos in step, with loops and highlights.
+- A view that only reads an `AVPlayer`'s time needs the frame's date passed in, or SwiftUI skips the redraw.
+- To look at the results without dancing: `-results great|rough|missed`, and `-hold <seconds>` to stop the reveal at a moment.
+
+### Notes from step 3
+
+- `MoveScout` (PoseMLKit, tested) finds moves while the video is still being tracked, with the same rules as the finished `Choreography`. On the sample both find 53.
+- `Choreography.parts` (tested) makes the cuts. The halves meet on the eight-count nearest the middle; Big finish is exactly the last 12 moves. Under 8 moves there's only the full routine, and Big finish is left out when the second half is already that short.
+- `Routine.only(part)` is what gets danced or scored: the part's moves with their own ids and times, plus the stretch of video to play, from 2 seconds before.
+- The preview plays with sound but respects the silent switch. The full routine's preview starts a quarter of the way in.
+- With one person in the video, tracking starts as early as they're seen, so learning runs through the video in order. In a group it starts from the moment tapped, goes to the end, then backwards from there.
+- Closing the results goes back to Ready, so another part can be danced; the X there goes home and forgets the video.
+- Videos are copied to `tmp/Session`, deleted when finished with, and the folder is emptied at launch.
+- `TrackingScreen` (learning and scoring a video) scales frames on the CPU: doing it on the GPU made tracking several times slower in the simulator.
+- Don't open a full screen cover straight after the Photos sheet: it gets the wrong safe area and appears twice.
+- To look at it without Photos: `-learn sample`. `-part secondHalf` works with the other test options.

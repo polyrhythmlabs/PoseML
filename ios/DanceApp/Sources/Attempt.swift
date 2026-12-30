@@ -17,13 +17,16 @@ struct Attempt {
     var timingKnown = true
     /// False when the submitted video doesn't look like this routine at all.
     var recognised = true
+    /// The only stretch worth replaying, when a video covers more than the part that was scored.
+    var span: ClosedRange<Double>?
 
     /// Mark a submitted video.
-    static func grade(video: URL, dancer: DancerChoice?, routineVideo: URL, choreo: Choreography,
-                      progress: @escaping (Double, DancerPose?) -> Void) async throws -> Attempt {
+    static func grade(video: URL, dancer: DancerChoice?, routine: Routine,
+                      progress: @escaping (AnalyzedFrame) -> Void) async throws -> Attempt {
+        let choreo = routine.choreo
         let engines = try await Engines.shared.value
         async let heard = BeatTracker.envelope(url: video)
-        async let song = BeatTracker.envelope(url: routineVideo)
+        async let song = BeatTracker.envelope(url: routine.video)
         let track = try await engines.analyzer.analyze(url: video, choice: dancer, progress: progress).cleaned()
         guard let fit = Aligner.align(
             routine: FeatureSeries(track: choreo.track), routineAudio: await song,
@@ -35,10 +38,11 @@ struct Attempt {
         let p = Performance(choreo: choreo, player: track, offset: fit.offset)
         guard !p.card.results.isEmpty else {
             throw NSError(domain: "Dance", code: 7, userInfo: [
-                NSLocalizedDescriptionKey: "That video doesn't cover any full moves of this routine."])
+                NSLocalizedDescriptionKey: routine.span == nil
+                    ? "That video doesn't cover any full moves of this routine." : "That video doesn't reach this part of the routine."])
         }
         return Attempt(card: p.card, isLive: false, footage: (video, track), offset: fit.offset, mirrored: p.mirrored,
-                       skipped: p.skipped, timingKnown: fit.fromMusic, recognised: fit.isConfident)
+                       skipped: p.skipped, timingKnown: fit.fromMusic, recognised: fit.isConfident, span: routine.span)
     }
 }
 
@@ -65,7 +69,7 @@ final class PerformanceRecorder: @unchecked Sendable {
 
     private func start(_ s: CGSize, at t: Double) {
         (size, first) = (s, t)
-        let url = URL.temporaryDirectory.appending(path: "\(UUID().uuidString).mp4")
+        let url = Scratch.file("mp4")
         guard let w = try? AVAssetWriter(outputURL: url, fileType: .mp4) else { return }
         let i = AVAssetWriterInput(mediaType: .video, outputSettings: [
             AVVideoCodecKey: AVVideoCodecType.h264, AVVideoWidthKey: s.width, AVVideoHeightKey: s.height,

@@ -7,23 +7,23 @@ overriding priority** — see [`PLAN.md`](./PLAN.md).
 📖 **[`PIPELINE.md`](./PIPELINE.md) — how the whole thing works** (offline conversion, the
 per-frame runtime path, coordinate spaces, the parity harness). Start there.
 
-## Dance Match: any choreography video becomes a game
+## Adjust Dance: any choreography video becomes a game
 
-`ios/DanceApp` is the demo of what this is for. Import a dance video and tap who to follow (the
+`ios/DanceApp` is the demo of what this is for. Choose a dance video from Photos and tap who to follow (the
 central dancer is preselected; the picker is skipped if there's only one person). It tracks them
-through the whole clip, finds the beat and cuts the routine into moves. Then either:
+through the whole clip, finds the beat and cuts the routine into moves. Dance all of it or one part (a half, or the big finish). Then either:
 
 - **Dance it live**: scored move by move by the front camera, and recorded; or
-- **Score a video of me**: submit a clip of yourself. It can start or stop anywhere in the routine.
+- **Score a video**: submit a clip of yourself. It can start or stop anywhere in the routine.
 
-Both end with a score and a synced side-by-side with the dancer.
+Both end with a score and a synced replay beside the dancer. Nothing is saved between sessions.
 
 ```bash
 make setup && make models && make coreml && make rtmpose   # once: build the models
 scripts/deploy-dance.sh                                    # build, sign, install on a paired iPhone
 ```
 
-Any `*.mp4` in `ios/DanceApp/Samples/` (git-ignored) becomes a routine on first launch.
+An `*.mp4` in `ios/DanceApp/Samples/` (git-ignored) is the sample routine the test tools use (`DevTools.swift`).
 `scripts/deploy-dance.sh -- -gallery` opens the effects gallery: fire any rating, streak or gold move, and
 adjust the effects on the phone. The game uses whatever was last set there.
 

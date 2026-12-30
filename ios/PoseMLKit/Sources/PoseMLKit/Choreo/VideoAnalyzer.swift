@@ -131,6 +131,14 @@ public final class VideoFrameReader {
     public func cancel() { reader.cancelReading() }
 }
 
+/// One frame as it's tracked. `image` belongs to the video decoder: copy it, don't keep it.
+public struct AnalyzedFrame {
+    public var image: CVPixelBuffer, pose: DancerPose?
+    public var time: Double, duration: Double
+    /// How much of the video is done, 0...1. Frames don't arrive in order.
+    public var progress: Double
+}
+
 public final class VideoAnalyzer: @unchecked Sendable {
     private let tracker: DancerTracker
     private let finder: PersonFinder
@@ -155,7 +163,7 @@ public final class VideoAnalyzer: @unchecked Sendable {
     /// tapped is the person tracked.
     public func analyze(
         url: URL, options: AnalyzerOptions = AnalyzerOptions(), choice: DancerChoice? = nil,
-        progress: ((Double, DancerPose?) -> Void)? = nil
+        progress: ((AnalyzedFrame) -> Void)? = nil
     ) async throws -> PoseTrack {
         let source = try await VideoSource(url: url, options: options)
         var chosen = choice
@@ -207,7 +215,8 @@ public final class VideoAnalyzer: @unchecked Sendable {
             }
             samples.append(.init(t: f.t, p: pose?.points ?? [], c: pose?.confidence ?? []))
             let done = f.t >= pivot ? f.t - pivot : source.duration - f.t
-            progress?(min(done / max(source.duration, 0.01), 1), pose)
+            progress?(AnalyzedFrame(image: f.image, pose: pose, time: f.t, duration: source.duration,
+                                    progress: min(done / max(source.duration, 0.01), 1)))
         }
         samples.sort { $0.t < $1.t }
         var last = -Double.infinity

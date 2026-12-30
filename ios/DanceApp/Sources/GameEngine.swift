@@ -39,14 +39,17 @@ final class GameEngine {
     /// Loop the routine with tracking running but nothing scored (the effects gallery).
     private let rehearsal: Bool
 
-    init(choreo: Choreography, video: URL, rate: Float = 1, simulated: (url: URL, offset: Double)? = nil,
-         rehearsal: Bool = false) {
+    /// The stretch of video to play, for one part of a routine.
+    private let span: ClosedRange<Double>?
+
+    init(_ routine: Routine, rate: Float = 1, simulated: (url: URL, offset: Double)? = nil, rehearsal: Bool = false) {
+        choreo = routine.choreo
+        camera = routine.camera
+        span = routine.span
         self.rehearsal = rehearsal
-        self.choreo = choreo
-        camera = FollowCam(track: choreo.track)
         self.rate = rate
         self.simulated = simulated
-        let item = AVPlayerItem(url: video)
+        let item = AVPlayerItem(url: routine.video)
         item.audioTimePitchAlgorithm = .timeDomain
         player = AVPlayer(playerItem: item)
         player.actionAtItemEnd = .pause
@@ -61,6 +64,7 @@ final class GameEngine {
             let engines = try await Engines.shared.value
             let worker = Worker(engines: engines, choreo: choreo)
             self.worker = worker
+            if let span { try await cue(span) }
             try await connect(engines, worker)
             endObserver = NotificationCenter.default.addObserver(
                 forName: AVPlayerItem.didPlayToEndTimeNotification, object: player.currentItem, queue: .main
@@ -76,6 +80,15 @@ final class GameEngine {
         } catch {
             phase = .failed(error.localizedDescription)
         }
+    }
+
+    /// Wait at the start of this stretch, and stop at the end of it as if the video ended there.
+    private func cue(_ span: ClosedRange<Double>) async throws {
+        guard let item = player.currentItem else { return }
+        while item.status == .unknown { try await Task.sleep(for: .milliseconds(20)) }
+        if let error = item.error { throw error }
+        item.forwardPlaybackEndTime = CMTime(seconds: span.upperBound, preferredTimescale: 60000)
+        await player.seek(to: CMTime(seconds: span.lowerBound, preferredTimescale: 60000), toleranceBefore: .zero, toleranceAfter: .zero)
     }
 
     private func connect(_ engines: Engines, _ worker: Worker) async throws {
